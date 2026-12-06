@@ -1,6 +1,6 @@
 # Session Herder
 
-![Last commit](https://img.shields.io/github/last-commit/Terryc21/Orchestrator) ![Stars](https://img.shields.io/github/stars/Terryc21/Orchestrator?style=flat) ![Issues](https://img.shields.io/github/issues/Terryc21/Orchestrator) ![License](https://img.shields.io/github/license/Terryc21/Orchestrator) ![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-blueviolet)
+![Last commit](https://img.shields.io/github/last-commit/Terryc21/session-herder) ![Stars](https://img.shields.io/github/stars/Terryc21/session-herder?style=flat) ![Issues](https://img.shields.io/github/issues/Terryc21/session-herder) ![License](https://img.shields.io/github/license/Terryc21/session-herder) ![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-blueviolet)
 
 **Five Claude Code sessions are working for you at once. Which one is waiting on you right now?**
 
@@ -119,14 +119,14 @@ session tools), Python 3.9 or later, and git. The build gate reads memory pressu
 other systems that reading is reported as unmeasured and never blocks a build.
 
 ```bash
-git clone https://github.com/Terryc21/Orchestrator.git
-ln -s "$PWD/Orchestrator/skills/session-herder" ~/.claude/skills/session-herder
-ln -s "$PWD/Orchestrator/skills/carry-on" ~/.claude/skills/carry-on
+git clone https://github.com/Terryc21/session-herder.git
+ln -s "$PWD/session-herder/skills/session-herder" ~/.claude/skills/session-herder
+ln -s "$PWD/session-herder/skills/carry-on" ~/.claude/skills/carry-on
 ```
 
 On Windows a standard shell has no `ln -s`. Link each folder with `mklink /D` (from an administrator
 Command Prompt, or with Developer Mode on), for example
-`mklink /D "%USERPROFILE%\.claude\skills\session-herder" "%CD%\Orchestrator\skills\session-herder"`,
+`mklink /D "%USERPROFILE%\.claude\skills\session-herder" "%CD%\session-herder\skills\session-herder"`,
 or copy the two folders into `%USERPROFILE%\.claude\skills\` (and copy them again after each
 update). Session Herder has only been run on a Mac; it has not been tried on Windows.
 
@@ -185,11 +185,13 @@ Put it in `~/.claude/settings.json`, or in the project's `.claude/settings.json`
 desktop session in a worktree reads its hooks from the main checkout.
 
 **Upgrading from Orchestrator 1.0.1 or earlier.** This skill was called `orchestrator` until 1.0.2.
-After pulling, point your link at the new folder and use the new command:
+The repository was renamed too; your clone keeps pulling from the old address, which GitHub
+redirects. After pulling, from inside your clone, point your link at the new folder and use the new
+command:
 
 ```bash
 rm ~/.claude/skills/orchestrator
-ln -s "$PWD/Orchestrator/skills/session-herder" ~/.claude/skills/session-herder
+ln -s "$PWD/skills/session-herder" ~/.claude/skills/session-herder
 ```
 
 Then change any hook commands in `~/.claude/settings.json` from `skills/orchestrator/` to
@@ -262,7 +264,7 @@ copy. To change carry-on, edit it in its own repository and bring the change her
 - **It is built around a ledger and one build machine.** It works best with ledger rows to pick from
   and a single machine running the builds.
 
-**What would help most:** [open an issue](https://github.com/Terryc21/Orchestrator/issues) describing
+**What would help most:** [open an issue](https://github.com/Terryc21/session-herder/issues) describing
 a run where the coordinator recorded something it should have caught, or asked you something it
 already knew.
 
