@@ -2781,6 +2781,45 @@ class RenameCompatibilityTests(unittest.TestCase):
         self.assertEqual(self.hook("/orchestrator work these rows overnight", env).stdout.strip(), "")
         self.assertIn("/session-herder", self.hook("use the session herder on my blockers", env).stdout)
 
+    def test_outside_home_the_walk_stops_at_the_git_root(self):
+        # Security review 12/06/2026: outside home the walk climbed to /, so a planted file above
+        # the project could become the config.
+        outside = Path(self.tmp.name).resolve() / "shared"
+        repo = outside / "repo"
+        (repo / ".git").mkdir(parents=True)
+        (repo / "src").mkdir()
+        self.put(outside, ".session-herder.json")  # above the git root: never read
+        self.assertEqual(self.find(repo / "src"), (None, False))
+        mine = self.put(repo, ".claude/orchestrator.json")
+        self.assertEqual(self.find(repo / "src"), (str(mine), True))
+        wt = repo / ".claude" / "worktrees" / "e1"
+        (repo / ".git" / "worktrees" / "e1").mkdir(parents=True)
+        wt.mkdir(parents=True)
+        (wt / ".git").write_text(f"gitdir: {repo / '.git' / 'worktrees' / 'e1'}\n")
+        self.assertEqual(self.find(wt), (str(mine), True))  # a worktree reaches its main checkout's config
+        loose = outside / "loose"
+        loose.mkdir()
+        self.assertEqual(self.find(loose), (None, False))  # no repository: the start folder only
+
+    def test_a_config_others_can_write_is_skipped_and_named(self):
+        path = self.put(self.project, ".claude/session-herder.json")
+        path.chmod(0o664)
+        skipped = []
+        sys.path.insert(0, str(SCRIPTS))
+        import importlib
+        fc = importlib.import_module("find_config")
+        self.assertEqual(fc.find(str(self.project), home=str(self.home), skipped=skipped), (None, False))
+        self.assertEqual(skipped, [(str(path), "writable by others")])
+        path.chmod(0o644)
+        open_folder = self.project / "shared"
+        open_folder.mkdir()
+        open_folder.chmod(0o777)
+        self.put(open_folder, ".session-herder.json").chmod(0o644)
+        skipped = []
+        fc.find(str(open_folder), home=str(self.home), skipped=skipped)
+        self.assertEqual(skipped[0][1], "in a folder anyone can write to")
+        open_folder.chmod(0o755)
+
     def test_slots_keep_the_old_lock_folder(self):
         sys.path.insert(0, str(SCRIPTS))
         import importlib

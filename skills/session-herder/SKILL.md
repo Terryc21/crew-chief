@@ -104,7 +104,8 @@ other way, ask the user (away mode: morning-file line, and leave the affected ro
 ## Setup: the project config
 
 Find it with `scripts/find_config.py`, which prints its path: `.claude/session-herder.json` (or
-`.session-herder.json`), walking up from the working directory, never above the home folder; in each
+`.session-herder.json`), walking up from the working directory, never above the home folder (outside
+it, never above the project's git root); it uses only a file you own that no one else can write; in each
 folder it also accepts the names used before 1.0.2, `.claude/orchestrator.json` and `.orchestrator.json`,
 and says so when it finds one (renaming it is the user's choice). The config decides which commands run and which rules bind every
 side session, so step 0 shows the user where it was found and what it will run.

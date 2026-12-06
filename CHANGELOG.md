@@ -11,7 +11,9 @@ Herder". Dated history (`revisits/`, `references/history.md`, entries below) kee
 Kept working under the old names:
 - the project config: `scripts/find_config.py` (new) reads `.claude/session-herder.json` or
   `.session-herder.json`, and in the same folder falls back to `.claude/orchestrator.json` or
-  `.orchestrator.json`, saying so;
+  `.orchestrator.json`, saying so. Outside the home folder it stops at the project's git root (a
+  worktree's is its main checkout's), and it skips, naming it, a file owned by another user, writable
+  by others, or in a folder anyone can write to (security review, 12/06/2026);
 - the suggestion hook reads `SESSION_HERDER_SKILL_DIR`, then `ORCHESTRATOR_SKILL_DIR`, then
   `~/.claude/skills/session-herder`, then `~/.claude/skills/orchestrator`, and stays quiet on a
   prompt starting with `/orchestrator`;

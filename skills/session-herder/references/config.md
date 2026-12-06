@@ -1,7 +1,10 @@
 # The project config
 
 One JSON file per project, `.claude/session-herder.json` (or `.session-herder.json`), found by walking
-up from the working directory, never above the home folder (`scripts/find_config.py`). In each folder the
+up from the working directory, never above the home folder, and outside it never above the project's
+git root (a worktree's is its main checkout's) (`scripts/find_config.py`). The config decides commands the
+coordinator runs, so a file owned by another user, writable by others, or in a folder anyone can write
+to is skipped and named. In each folder the
 names used before 1.0.2, `.claude/orchestrator.json` and `.orchestrator.json`, still count, after the new
 ones. The slot lock folder keeps its old default, `~/.claude/orchestrator-locks`, so runs under either
 name share the same slots. `config.example.json` beside SKILL.md is a filled-in example. Keys
