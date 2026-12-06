@@ -4,6 +4,21 @@
 
 Built in a copy of `c09c0a2` on 12/06/2026. Not yet through a real run.
 
+**Renamed: Orchestrator is now Session Herder.** The name "orchestrator" is already used by
+another Claude Code skill, so the skill is now `session-herder`: command `/session-herder`, folder
+`skills/session-herder/`, suggestion hook `hooks/suggest_session_herder.py`, display name "Session
+Herder". Dated history (`revisits/`, `references/history.md`, entries below) keeps the old name.
+Kept working under the old names:
+- the project config: `scripts/find_config.py` (new) reads `.claude/session-herder.json` or
+  `.session-herder.json`, and in the same folder falls back to `.claude/orchestrator.json` or
+  `.orchestrator.json`, saying so;
+- the suggestion hook reads `SESSION_HERDER_SKILL_DIR`, then `ORCHESTRATOR_SKILL_DIR`, then
+  `~/.claude/skills/session-herder`, then `~/.claude/skills/orchestrator`, and stays quiet on a
+  prompt starting with `/orchestrator`;
+- build slots keep the lock folder default `~/.claude/orchestrator-locks`, so runs under either
+  name share the same slots.
+The README's Install section says how to move an existing install.
+
 **Fixed: run 6's known issues in 1.0.1 (W-2 to W-5).**
 - The file watch no longer reads FAIL `outside` on a worktree's untracked `.claude/` files (W-2).
   `measure_ready.py overlap` leaves them out by default and counts them on an INFO line; a tracked

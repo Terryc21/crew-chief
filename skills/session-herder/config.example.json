@@ -1,5 +1,5 @@
 {
-  "_about": "Values here are examples; where they match a default, references/config.md is where that default is defined. Per-project config for the orchestrator skill. Save as .claude/orchestrator.json (or .orchestrator.json) at the project root. references/config.md gives every field, the step that uses it, whether it is required, what null means, and the placeholders ({date} {session} {number} {letter} {ledger} {slug} {handoff}). Keys starting with _ are comments.",
+  "_about": "Values here are examples; where they match a default, references/config.md is where that default is defined. Per-project config for the Session Herder skill. Save as .claude/session-herder.json (or .session-herder.json) at the project root. references/config.md gives every field, the step that uses it, whether it is required, what null means, and the placeholders ({date} {session} {number} {letter} {ledger} {slug} {handoff}). Keys starting with _ are comments.",
 
   "project": "MyApp",
   "git_root": "~/code/myapp",

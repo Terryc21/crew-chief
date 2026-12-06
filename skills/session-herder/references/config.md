@@ -1,7 +1,10 @@
 # The project config
 
-One JSON file per project, `.claude/orchestrator.json` (or `.orchestrator.json`), found by walking
-up from the working directory, never above the home folder. `config.example.json` beside SKILL.md is a filled-in example. Keys
+One JSON file per project, `.claude/session-herder.json` (or `.session-herder.json`), found by walking
+up from the working directory, never above the home folder (`scripts/find_config.py`). In each folder the
+names used before 1.0.2, `.claude/orchestrator.json` and `.orchestrator.json`, still count, after the new
+ones. The slot lock folder keeps its old default, `~/.claude/orchestrator-locks`, so runs under either
+name share the same slots. `config.example.json` beside SKILL.md is a filled-in example. Keys
 starting with `_` are comments and are ignored.
 
 **Null or missing.** A field marked *optional* below may be null or left out; the step that uses it
@@ -113,7 +116,7 @@ Use the skill's absolute installed path. A macOS example (memory pressure normal
 disk):
 
 ```json
-"gate_command": "python3 -I \"/path/to/skills/orchestrator/scripts/machine_gate.py\" check --max-pressure-level 1 --min-cpu-idle 15 --no-process xcodebuild --disk \"/:15G\" --disk \"/Volumes/Build Disk:90\""
+"gate_command": "python3 -I \"/path/to/skills/session-herder/scripts/machine_gate.py\" check --max-pressure-level 1 --min-cpu-idle 15 --no-process xcodebuild --disk \"/:15G\" --disk \"/Volumes/Build Disk:90\""
 ```
 
 Side sessions never type this string: they pass `--config` to `build_slot.py`, which reads it.

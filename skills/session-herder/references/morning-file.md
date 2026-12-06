@@ -12,10 +12,10 @@ night. *Why:* a file read first in the morning still said "Nothing landed" after
 
 As of <MM/DD/YYYY HH:MM, from `date`>.
 
-<Only when the away budget turned Orchestrator off (SKILL.md step 4a, "The away budget"):
-"Orchestrator turned itself off at <h:mm AM/PM>: <the time you set was reached | <N> side sessions
+<Only when the away budget turned Session Herder off (SKILL.md step 4a, "The away budget"):
+"Session Herder turned itself off at <h:mm AM/PM>: <the time you set was reached | <N> side sessions
 were started, the number you set>. Side sessions finished their current step first; nothing is
-running. Your progress is saved; re-enter /orchestrator to pick it back up.">
+running. Your progress is saved; re-enter /session-herder to pick it back up.">
 
 Everything below waits on you. <What was not done overnight: nothing committed, sent, pushed.>
 <Measured baseline: remote main at <commit>, so every base is current | which bases moved.>

@@ -76,46 +76,46 @@ asked lives only on a card:
 
 ## The status line
 
-Every coordinator reply starts with one line saying Orchestrator is on, the mode, what is running
+Every coordinator reply starts with one line saying Session Herder is on, the mode, what is running
 and when the next check is, in the user's clock format (12-hour with AM/PM unless the user's own
 instructions say otherwise):
 
-    Orchestrator: on · present · 2 side sessions running · next check 5:10 AM
+    Session Herder: on · present · 2 side sessions running · next check 5:10 AM
 
 Away mode reads "away"; with nothing running, "nothing running · no check scheduled"; after it is
-turned off, the last reply's first line is "Orchestrator: off · <why>". It comes before the
+turned off, the last reply's first line is "Session Herder: off · <why>". It comes before the
 "Waiting for you in other sessions" block. *Why:* the user should never have to remember rules to
-know whether Orchestrator is on (12/01/2026, the user's decision: every reply).
+know whether Session Herder is on (12/01/2026, the user's decision: every reply).
 
 ## Cards that replace the typed command
 
-After the first `/orchestrator`, no step asks the user to type it again. Each place that used to
+After the first `/session-herder`, no step asks the user to type it again. Each place that used to
 ask now puts up a card naming what is being approved:
 
 | When | Card | Buttons |
 |---|---|---|
 | A new row would start mid-run | "Start <row> (<what it fixes, in plain words>)?" with why now and its measured cost (the last chunk's tokens, or "no measured figure yet") | Yes · Not now |
 | The settings file changed | "Your settings file changed: <what changed>. Use the new settings?" | Use the new settings · Keep the old ones |
-| A session cannot prove it belongs to the run (SKILL.md step 0a) | "This session wants to take over from <predecessor title>. Let it?" with what failed (no readable run-state file, an id that does not match, Orchestrator turned off) | Let it take over · No |
+| A session cannot prove it belongs to the run (SKILL.md step 0a) | "This session wants to take over from <predecessor title>. Let it?" with what failed (no readable run-state file, an id that does not match, Session Herder turned off) | Let it take over · No |
 | The user says they are leaving | The "Before you leave" card (off-ramps below) | |
 
 The user's plain words "I'm leaving" and "I'm back" change the mode; neither needs the command.
 A "No" on the takeover card means the session starts nothing and says which session coordinates.
 *Why:* typing the command again was used as a yes button that said nothing about what it approved;
-it stalled hand-offs, a bare `/orchestrator` left a run in the wrong mode (11/30/2026), and one was
+it stalled hand-offs, a bare `/session-herder` left a run in the wrong mode (11/30/2026), and one was
 typed into the wrong session (12/01/2026). The user chose cards for all four (12/01/2026).
 
 ## Off-ramps
 
-Running Orchestrator costs Claude usage, most at four moments: starting a side session, starting
+Running Session Herder costs Claude usage, most at four moments: starting a side session, starting
 the next one on the same task, a coordinator hand-off, and a night away. Each of those cards also
-offers to turn Orchestrator off:
+offers to turn Session Herder off:
 
 | When | Card text | Buttons |
 |---|---|---|
-| All approved work finished, nothing running | "All the work you approved is finished, and nothing is running. Turn Orchestrator off for now? Your progress is saved; re-enter /orchestrator to pick it back up." | Turn it off · Keep it on |
-| Before the next side session on the same task | "<Part N of the task, in plain words> is done. It used about <measured> tokens of your Claude usage, and <the next part> will likely use about the same. What next?" | Start <the next part> · Pause this task, keep Orchestrator on · Turn Orchestrator off |
-| Before a coordinator hand-off | "This coordinator is full. Handing off costs about <measured> tokens to take over. <carry-on's break-even line, when it has one, with its limits.> Hand off and continue, or turn Orchestrator off here?" | Hand off · Turn Orchestrator off |
+| All approved work finished, nothing running | "All the work you approved is finished, and nothing is running. Turn Session Herder off for now? Your progress is saved; re-enter /session-herder to pick it back up." | Turn it off · Keep it on |
+| Before the next side session on the same task | "<Part N of the task, in plain words> is done. It used about <measured> tokens of your Claude usage, and <the next part> will likely use about the same. What next?" | Start <the next part> · Pause this task, keep Session Herder on · Turn Session Herder off |
+| Before a coordinator hand-off | "This coordinator is full. Handing off costs about <measured> tokens to take over. <carry-on's break-even line, when it has one, with its limits.> Hand off and continue, or turn Session Herder off here?" | Hand off · Turn Session Herder off |
 | Before you leave | "Leave it on while you're away, or turn it off now? If on: turn it off by <time> or after <N> more side sessions (only ones you start from cards while away, or standbys sent `go:`), whichever comes first?" | Leave it on (with the limit) · Turn it off now |
 | Before you leave, a standby successor (config `standby_successor`) | "<session> will likely finish <chunk> while you're away. Start its successor now so it waits and goes on by itself, or leave the next start for your click?" | Start a standby now · Leave it for my click |
 | After a landing | Only when nothing else is queued: the first row's card | |
@@ -123,7 +123,7 @@ offers to turn Orchestrator off:
 Rules:
 - **No extra cards.** The off-ramp is an option on a card already being shown, never a card of its
   own, except "all work finished", where there is no other card.
-- **Only at clean points.** Turning off follows SKILL.md step 8, "Turning Orchestrator off": side
+- **Only at clean points.** Turning off follows SKILL.md step 8, "Turning Session Herder off": side
   sessions reach a still point, notes are saved, and the reply ends with the restart line.
 - **Measured cost only.** "So far" and "next" come from readings: the last chunk's cost in the row's
   carry-forward file, a side session's baseline and READY-note figures, the predecessor
@@ -135,12 +135,12 @@ Rules:
   number of further side sessions. The count goes down only when a side session starts while away:
   one the user starts from a card, or a standby successor sent `go:`. Away mode starts nothing
   else (step 0, "Messages are not starts"), so with neither, the time is the limit that applies. Offer as defaults the room left under `limits.max_run_hours` and
-  `limits.max_sessions_per_run` (`references/config.md`). Orchestrator turns itself off at whichever
+  `limits.max_sessions_per_run` (`references/config.md`). Session Herder turns itself off at whichever
   comes first and writes that in the morning file.
-- **"Pause this task, keep Orchestrator on"** stops starts for that row only; it waits on the
+- **"Pause this task, keep Session Herder on"** stops starts for that row only; it waits on the
   user's word to resume, listed under "Still waiting for your answer". Every other row goes on.
 
-**Wording, in every card and reply the user reads.** Say "turn Orchestrator off", never "stop the
-run": "run" is insider language. The restart line is "re-enter /orchestrator to pick it back up". Name
+**Wording, in every card and reply the user reads.** Say "turn Session Herder off", never "stop the
+run": "run" is insider language. The restart line is "re-enter /session-herder to pick it back up". Name
 a chunk in plain words ("part 2 of the sync work"), never by an internal label such as "C2". *Why:*
 the user's wording (12/01/2026).

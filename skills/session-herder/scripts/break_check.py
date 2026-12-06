@@ -405,7 +405,7 @@ def main():
     r.add_argument("--expect-minutes", type=float, help="the check's estimate; its limit is 3 x this")
     r.add_argument("--trial-minutes", type=float)
     r.add_argument("--build-minutes", type=float)
-    r.add_argument("--slot-config", help="the orchestrator config, passed to build_slot.py --config")
+    r.add_argument("--slot-config", help="the Session Herder config, passed to build_slot.py --config")
     r.add_argument("--lock-dir", help="passed to build_slot.py --lock-dir")
     r.add_argument("--label", default="")
     r.add_argument("--kind", help="passed to build_slot.py --kind for every step")

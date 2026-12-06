@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the orchestrator skill's scripts (build_slot, measure_ready, machine_gate) and its hook.
+"""Tests for the Session Herder skill's scripts (build_slot, measure_ready, machine_gate) and its hook.
 
 Run from the repository root:
   python3 -m unittest discover -s tests -v
@@ -23,12 +23,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "skills" / "orchestrator" / "scripts"
+SCRIPTS = ROOT / "skills" / "session-herder" / "scripts"
 SLOT = SCRIPTS / "build_slot.py"
 MEASURE = SCRIPTS / "measure_ready.py"
 GATE = SCRIPTS / "machine_gate.py"
 SKILL_DIR = SCRIPTS.parent
-HOOK = SKILL_DIR / "hooks" / "suggest_orchestrator.py"
+HOOK = SKILL_DIR / "hooks" / "suggest_session_herder.py"
 COMPACT_HOOK = SKILL_DIR / "hooks" / "compaction_state.py"
 PY = sys.executable
 
@@ -896,7 +896,7 @@ class OverlapTests(unittest.TestCase):
         a, b = self.repo("a"), self.repo("b")
         (a / "s.txt").write_text("x\n")
         (b / "s.txt").write_text("y\n")
-        cfg = self.dir / "orchestrator.json"
+        cfg = self.dir / "session-herder.json"
         cfg.write_text(json.dumps({"single_writer_files": ["s.txt"]}))
         r = self.overlap("--row", "5a", str(a), "a.txt", "--row", "5b", str(b), "b.txt",
                          "--config", str(cfg))
@@ -1256,24 +1256,24 @@ class GateTests(unittest.TestCase):
 
 class HookTests(unittest.TestCase):
     def hook(self, prompt, skill_dir=SKILL_DIR):
-        env = dict(os.environ, ORCHESTRATOR_SKILL_DIR=str(skill_dir))
+        env = dict(os.environ, SESSION_HERDER_SKILL_DIR=str(skill_dir))
         return subprocess.run([PY, "-I", str(HOOK)], input=json.dumps({"prompt": prompt}),
                               env=env, capture_output=True, text=True, timeout=30)
 
     def test_the_marker_the_hook_needs_is_in_skill_md(self):
         sys.path.insert(0, str(HOOK.parent))
         import importlib
-        hook = importlib.import_module("suggest_orchestrator")
+        hook = importlib.import_module("suggest_session_herder")
         self.assertIn(hook.MARKER, (SKILL_DIR / "SKILL.md").read_text())
 
     def test_matching_prompt_adds_the_note(self):
         r = self.hook("please work through these rows overnight")
         self.assertEqual(r.returncode, 0)
         out = json.loads(r.stdout)
-        self.assertIn("/orchestrator", out["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("/session-herder", out["hookSpecificOutput"]["additionalContext"])
 
     def test_silent_cases(self):
-        for prompt in ("/orchestrator start", "Row A1 ... write <notes>/5x-READY-A1.md overnight",
+        for prompt in ("/session-herder start", "Row A1 ... write <notes>/5x-READY-A1.md overnight",
                        "fix the price watch bug", "",
                        "You are Orc 1m, the coordinator replacing Orc 1l. Resume from "
                        "/notes/orc-1l-RUN-STATE.md: re-point the workers overnight."):
@@ -1282,39 +1282,39 @@ class HookTests(unittest.TestCase):
 
     def test_a_mention_of_the_skill_or_an_overnight_build_is_silent(self):
         # Both fired by accident on 11/26/2026, in a session working on the skill itself.
-        for prompt in ("Is the orchestrator skill ready for public release?",
+        for prompt in ("Is the Session Herder skill ready for public release?",
                        "/skill-reviewer review scoped to orchestrator",
                        "run the archive build overnight"):
             r = self.hook(prompt)
             self.assertEqual(r.stdout.strip(), "", prompt)
 
     def test_asking_for_coordination_still_adds_the_note(self):
-        for prompt in ("use the orchestrator on the release blockers",
+        for prompt in ("use Session Herder on the release blockers",
                        "orchestrate these fixes for me",
                        "clear the backlog overnight",
                        "overnight, work the open rows"):
             r = self.hook(prompt)
-            self.assertIn("/orchestrator", r.stdout, prompt)
+            self.assertIn("/session-herder", r.stdout, prompt)
 
     def test_run_state_skip_is_for_the_file_name_only(self):
         # Talking about run state in general still gets the note; only a named run-state file skips it.
         r = self.hook("coordinate these rows overnight and keep a run-state file")
-        self.assertIn("/orchestrator", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("/session-herder", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
     def test_skill_md_states_the_resume_exception_and_keeps_the_flag(self):
         text = (SKILL_DIR / "SKILL.md").read_text()
         self.assertIn("disable-model-invocation: true", text)
         self.assertIn("One exception: a coordinator taking over a run it was handed", text)
-        self.assertIn("Resuming from files (no typed /orchestrator)", text)
+        self.assertIn("Resuming from files (no typed /session-herder)", text)
 
     def test_silent_when_the_skill_is_not_this_one(self):
         with tempfile.TemporaryDirectory() as d:
-            Path(d, "SKILL.md").write_text("name: orchestrator\n")
+            Path(d, "SKILL.md").write_text("name: session-herder\n")
             self.assertEqual(self.hook("overnight please", d).stdout.strip(), "")
             self.assertEqual(self.hook("overnight please", Path(d) / "missing").stdout.strip(), "")
 
     def test_bad_input_never_blocks(self):
-        env = dict(os.environ, ORCHESTRATOR_SKILL_DIR=str(SKILL_DIR))
+        env = dict(os.environ, SESSION_HERDER_SKILL_DIR=str(SKILL_DIR))
         r = subprocess.run([PY, "-I", str(HOOK)], input="not json", env=env,
                            capture_output=True, text=True, timeout=30)
         self.assertEqual((r.returncode, r.stdout), (0, ""))
@@ -1463,7 +1463,7 @@ class Revisit1130TextTests(unittest.TestCase):
         self.assertIn("| `limits.max_successors_without_landing` | number | optional | 3 |", self.config)
 
     def test_30_step_0_names_the_mode_and_the_switch(self):
-        # Since 12/01/2026 (R3-3) Orchestrator is already on, so the plain words switch the mode.
+        # Since 12/01/2026 (R3-3) Session Herder is already on, so the plain words switch the mode.
         self.assertIn("say: I'm leaving for <time>", self.skill)
 
     def test_31_restart_wake_and_morning_line(self):
@@ -1607,11 +1607,11 @@ class Run3TextTests(unittest.TestCase):
         self.assertNotIn("Any message from you switches it back to present", self.skill)
 
     def test_r3_3_no_step_asks_the_user_to_type_the_command_again(self):
-        # Decision 4 (12/01/2026): no typed command remains after the first /orchestrator.
-        for phrase in ("stops for the typed command", "ask the user to type /orchestrator",
-                       "Until the user types the command", "type: /orchestrator"):
+        # Decision 4 (12/01/2026): no typed command remains after the first /session-herder.
+        for phrase in ("stops for the typed command", "ask the user to type /session-herder",
+                       "Until the user types the command", "type: /session-herder"):
             self.assertNotIn(phrase, self.skill, phrase)
-        self.assertIn("never \"type /orchestrator\"", self.skill)
+        self.assertIn("never \"type /session-herder\"", self.skill)
 
     def test_r3_3_each_former_typed_command_path_is_a_card(self):
         cards = self.section("## Cards that replace the typed command")
@@ -1624,7 +1624,7 @@ class Run3TextTests(unittest.TestCase):
 
     def test_r3_3_status_line_on_every_reply(self):
         status = self.section("## The status line")
-        self.assertIn("Orchestrator: on · present ·", status)
+        self.assertIn("Session Herder: on · present ·", status)
         self.assertIn("Every reply starts with the status line", self.skill)
         self.assertIn("First line: the status line", self.skill)
         self.assertIn("Its first line is the status line", self.skill)
@@ -1640,10 +1640,10 @@ class Run3TextTests(unittest.TestCase):
             card = row.split("|")[2] + row.split("|")[3]
             self.assertIsNone(re.search(r"\brun\b", card, re.IGNORECASE), row)
             self.assertIsNone(re.search(r"\bC\d+\b", card), row)
-        for words in ("Turn Orchestrator off", "re-enter /orchestrator to pick it back up",
-                      "Pause this task, keep Orchestrator on"):
+        for words in ("Turn Session Herder off", "re-enter /session-herder to pick it back up",
+                      "Pause this task, keep Session Herder on"):
             self.assertIn(words, ramps, words)
-        self.assertIn("re-enter /orchestrator to pick it back up", self.skill)
+        self.assertIn("re-enter /session-herder to pick it back up", self.skill)
 
     def test_r3_3_off_ramps_once_per_kind_measured_and_never_their_own_card(self):
         ramps = " ".join(self.section("## Off-ramps").split())
@@ -1654,10 +1654,10 @@ class Run3TextTests(unittest.TestCase):
 
     def test_r3_3_away_budget_turns_it_off_with_a_morning_line(self):
         self.assertIn("**The away budget**", self.skill)
-        self.assertIn("reaching it turns Orchestrator off (step 8)", self.skill)
-        self.assertIn("Orchestrator turned itself off at", self.morning)
+        self.assertIn("reaching it turns Session Herder off (step 8)", self.skill)
+        self.assertIn("Session Herder turned itself off at", self.morning)
         self.assertIn("away budget's default", self.config)
-        self.assertIn("**Turning Orchestrator off.**", self.skill)
+        self.assertIn("**Turning Session Herder off.**", self.skill)
 
     def test_r3_1_bundle_change_under_a_running_side_session(self):
         self.assertIn("**The skill changes under a running side session**", self.skill)
@@ -1763,7 +1763,7 @@ class TimerCheckScriptTests(unittest.TestCase):
         self.pid.write_text(str(os.getpid()))
         self.run_state = self.dir / "orc-RUN-STATE.md"
         self.run_state.write_text("State: on\n- 10g id-aaa running\n- card task_1\n")
-        self.config = self.dir / "orchestrator.json"
+        self.config = self.dir / "session-herder.json"
         self.config.write_text(json.dumps({"builds": {"lock_dir": str(self.dir / "locks")},
                                            "limits": {"max_booted_simulators": 2}}))
         self.machine = self.dir / "machine.json"
@@ -2074,7 +2074,7 @@ class TimerOverrunTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name).resolve()
         self.locks = self.dir / "locks"
-        self.config = self.dir / "orchestrator.json"
+        self.config = self.dir / "session-herder.json"
         self.config.write_text(json.dumps({"builds": {"lock_dir": str(self.locks)}}))
         self.pid = self.dir / "timer.pid"
         self.pid.write_text(str(os.getpid()))
@@ -2606,7 +2606,7 @@ class CompactionHookTests(unittest.TestCase):
         self.wrote(rs, "Bash")
         r = self.hook("PreCompact")
         self.assertEqual(r.returncode, 0)
-        self.assertIn("coordinates an orchestrator run", r.stdout)
+        self.assertIn("coordinates a Session Herder run", r.stdout)
         self.assertIn(str(rs), r.stdout)
         r = self.hook("SessionStart", "compact")
         ctx = json.loads(r.stdout)["hookSpecificOutput"]
@@ -2693,3 +2693,95 @@ class CompactionHookTests(unittest.TestCase):
         for raw in ("not json", json.dumps({"hook_event_name": "PreCompact", "transcript_path": "/nope"})):
             r = self.hook("PreCompact", raw=raw)
             self.assertEqual((r.returncode, r.stdout), (0, ""))
+
+
+class RenameCompatibilityTests(unittest.TestCase):
+    """The 1.0.2 rename from orchestrator to session-herder: configs, the hook and the slots keep
+    working under the old names."""
+    FIND = SCRIPTS / "find_config.py"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name).resolve() / "home"
+        self.project = self.home / "code" / "app"
+        (self.project / "src").mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def put(self, folder, name):
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n")
+        return path
+
+    def find(self, start):
+        sys.path.insert(0, str(SCRIPTS))
+        import importlib
+        return importlib.import_module("find_config").find(str(start), home=str(self.home))
+
+    def test_the_new_name_is_found(self):
+        path = self.put(self.project, ".claude/session-herder.json")
+        self.assertEqual(self.find(self.project / "src"), (str(path), False))
+
+    def test_the_old_name_is_a_fallback(self):
+        # An existing project's .claude/orchestrator.json must keep working after the rename.
+        for name in (".claude/orchestrator.json", ".orchestrator.json"):
+            with self.subTest(name=name):
+                path = self.put(self.project, name)
+                self.assertEqual(self.find(self.project / "src"), (str(path), True))
+                path.unlink()
+
+    def test_the_new_name_wins_in_the_same_folder(self):
+        self.put(self.project, ".claude/orchestrator.json")
+        new = self.put(self.project, ".session-herder.json")
+        self.assertEqual(self.find(self.project), (str(new), False))
+
+    def test_the_nearest_folder_wins_and_the_walk_stops_at_home(self):
+        old = self.put(self.project, ".claude/orchestrator.json")
+        self.put(self.home / "code", ".claude/session-herder.json")
+        self.assertEqual(self.find(self.project / "src")[0], str(old))
+        old.unlink()
+        self.put(self.home.parent, ".claude/session-herder.json")  # above home: never read
+        self.assertEqual(self.find(self.project / "src")[0], str(self.home / "code" / ".claude/session-herder.json"))
+        (self.home / "code" / ".claude/session-herder.json").unlink()
+        self.assertEqual(self.find(self.project / "src"), (None, False))
+
+    def test_the_cli_names_an_old_config(self):
+        self.put(self.project, ".claude/orchestrator.json")
+        r = subprocess.run([PY, "-I", str(self.FIND), "--start", str(self.project)], capture_output=True,
+                           text=True, timeout=30, env=dict(os.environ, HOME=str(self.home)))
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("used before 1.0.2", r.stdout)
+        r = subprocess.run([PY, "-I", str(self.FIND), "--start", str(self.tmp.name)], capture_output=True,
+                           text=True, timeout=30, env=dict(os.environ, HOME=str(self.home)))
+        self.assertEqual(r.returncode, 1)
+
+    def hook(self, prompt, env):
+        base = {k: v for k, v in os.environ.items() if not k.endswith("_SKILL_DIR")}
+        base["HOME"] = str(self.home)
+        return subprocess.run([PY, "-I", str(HOOK)], input=json.dumps({"prompt": prompt}),
+                              env={**base, **env}, capture_output=True, text=True, timeout=30)
+
+    def test_the_hook_reads_the_old_variable_and_the_old_folder(self):
+        prompt = "work through these rows overnight"
+        self.assertIn("/session-herder", self.hook(prompt, {"ORCHESTRATOR_SKILL_DIR": str(SKILL_DIR)}).stdout)
+        self.assertEqual(self.hook(prompt, {}).stdout.strip(), "")  # nothing installed under HOME
+        (self.home / ".claude" / "skills").mkdir(parents=True)
+        os.symlink(SKILL_DIR, self.home / ".claude" / "skills" / "orchestrator")
+        self.assertIn("/session-herder", self.hook(prompt, {}).stdout)
+
+    def test_the_new_variable_wins(self):
+        r = self.hook("work through these rows overnight",
+                      {"SESSION_HERDER_SKILL_DIR": str(self.home / "missing"), "ORCHESTRATOR_SKILL_DIR": str(SKILL_DIR)})
+        self.assertEqual(r.stdout.strip(), "")
+
+    def test_the_old_command_and_the_new_name_in_prompts(self):
+        env = {"SESSION_HERDER_SKILL_DIR": str(SKILL_DIR)}
+        self.assertEqual(self.hook("/orchestrator work these rows overnight", env).stdout.strip(), "")
+        self.assertIn("/session-herder", self.hook("use the session herder on my blockers", env).stdout)
+
+    def test_slots_keep_the_old_lock_folder(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import importlib
+        self.assertEqual(importlib.import_module("build_slot").DEFAULTS["lock_dir"], "~/.claude/orchestrator-locks")
