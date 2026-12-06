@@ -28,6 +28,7 @@ MEASURE = SCRIPTS / "measure_ready.py"
 GATE = SCRIPTS / "machine_gate.py"
 SKILL_DIR = SCRIPTS.parent
 HOOK = SKILL_DIR / "hooks" / "suggest_orchestrator.py"
+COMPACT_HOOK = SKILL_DIR / "hooks" / "compaction_state.py"
 PY = sys.executable
 
 FAST = dict(os.environ, BUILD_SLOT_POLL_SECONDS="0.2", BUILD_SLOT_GATE_RETRY_SECONDS="0.3",
@@ -385,6 +386,45 @@ class SlotTests(unittest.TestCase):
         self.assertEqual(second.wait(timeout=60), 0, second.stderr.read())
         self.assertEqual(log.read_text().split(), ["first", "second"])
 
+    # Kinds (run 6, W-3: two Mac test runs started 4 seconds apart in slots 1 and 2).
+
+    def test_two_runs_of_one_kind_never_overlap_with_free_slots(self):
+        log = self.dir / "log"
+        a = self.slot("--slots", "2", "--kind", "macos-test", "--label", "first",
+                      cmd=py_cmd(SLEEP_LOG, str(log), "2"), popen=True)
+        self.wait_until_running(1)
+        st = subprocess.run([PY, "-I", str(SLOT), "status", "--lock-dir", str(self.locks)],
+                            capture_output=True, text=True).stdout
+        self.assertIn("kind=macos-test", st)
+        b = self.slot("--slots", "2", "--kind", "macos-test", cmd=py_cmd(SLEEP_LOG, str(log), "0.1"))
+        a.wait(timeout=30)
+        self.assertEqual(b.returncode, 0, b.stderr)
+        self.assertIn("a slot is free, but a macos-test run (first) holds another slot", b.stderr)
+        (s1, e1), (s2, _) = self.intervals(log)
+        self.assertGreaterEqual(s2, e1 - 0.01, "two runs of one kind ran at once")
+
+    def test_runs_of_different_kinds_share_slots(self):
+        log = self.dir / "log"
+        a = self.slot("--slots", "2", "--kind", "macos-test", cmd=py_cmd(SLEEP_LOG, str(log), "6"),
+                      popen=True)
+        self.wait_until_running(1)
+        b = self.slot("--slots", "2", "--kind", "ios-test", cmd=py_cmd(SLEEP_LOG, str(log), "0.1"))
+        a.wait(timeout=30)
+        self.assertEqual(b.returncode, 0, b.stderr)
+        (s1, e1), (s2, _) = self.intervals(log)
+        self.assertLess(s2, e1, "a different kind waited for the first")
+
+    def test_many_runs_of_one_kind_started_together_never_overlap(self):
+        log = self.dir / "log"
+        procs = [self.slot("--slots", "3", "--kind", "k", cmd=py_cmd(SLEEP_LOG, str(log), "0.3"),
+                           wait="1", popen=True) for _ in range(4)]
+        for p in procs:
+            self.assertEqual(p.wait(timeout=60), 0, p.stderr.read())
+        iv = self.intervals(log)
+        self.assertEqual(len(iv), 4)
+        for (s1, e1), (s2, _) in zip(iv, iv[1:]):
+            self.assertGreaterEqual(s2, e1 - 0.01, "two runs of one kind ran at once")
+
     def test_status_shows_held_and_free(self):
         p = self.slot("--label", "busy-one", cmd=py_cmd("import time;time.sleep(2)"), popen=True)
         self.wait_until_running()
@@ -446,6 +486,53 @@ class MeasureTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(r.stdout.count("PASS"), 2)
 
+    # Weakened tests (12/06/2026): a WARN, never a FAIL, for a removed test or an added skip.
+
+    def commit_tests(self):
+        t = self.wt / "test_x.py"
+        t.write_text("import unittest\n\nclass X(unittest.TestCase):\n"
+                     "    def test_a(self):\n        pass\n\n    def test_b(self):\n        pass\n")
+        subprocess.run(["git", "add", "test_x.py"], cwd=self.wt, env=GIT_ENV, check=True)
+        subprocess.run(["git", "commit", "-qm", "tests"], cwd=self.wt, env=GIT_ENV, check=True)
+        base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.wt, env=GIT_ENV,
+                              capture_output=True, text=True, check=True).stdout.strip()
+        return t, base
+
+    def note_with_base(self, base):
+        note = self.standard_note()
+        note.write_text(f"Base: `{base}`\n" + note.read_text())
+        return self.check(note)
+
+    def test_a_removed_test_and_added_skips_warn_but_do_not_fail(self):
+        t, base = self.commit_tests()
+        t.write_text("import unittest\n\nclass X(unittest.TestCase):\n"
+                     "    @unittest.skip('flaky')\n    def test_a(self):\n        pass\n")
+        (self.wt / "NewTests.swift").write_text("func testC() throws {\n    throw XCTSkip(\"later\")\n}\n")
+        r = self.note_with_base(base)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("WARN tests: 1 test definition(s) removed against", r.stdout)
+        self.assertIn("def test_b(self):", r.stdout)
+        self.assertIn("WARN tests: 2 skip marker(s) added", r.stdout)
+        self.assertIn("@unittest.skip('flaky')", r.stdout)
+        self.assertIn("XCTSkip", r.stdout)
+
+    def test_a_committed_removal_against_the_notes_base_warns(self):
+        t, base = self.commit_tests()
+        t.write_text("import unittest\n\nclass X(unittest.TestCase):\n    def test_a(self):\n        pass\n")
+        subprocess.run(["git", "commit", "-qam", "drop b"], cwd=self.wt, env=GIT_ENV, check=True)
+        r = self.note_with_base(base)
+        self.assertIn("WARN tests: 1 test definition(s) removed", r.stdout)
+
+    def test_a_moved_or_edited_test_does_not_warn(self):
+        t, base = self.commit_tests()
+        t.write_text("import unittest\n\nclass X(unittest.TestCase):\n    def test_a(self):\n"
+                     "        self.assertTrue(True)\n")
+        (self.wt / "test_y.py").write_text("import unittest\n\nclass Y(unittest.TestCase):\n"
+                                           "    def test_b(self):\n        pass\n")
+        r = self.note_with_base(base)
+        self.assertNotIn("WARN", r.stdout)
+        self.assertIn("INFO tests: no test definition removed and no skip marker added", r.stdout)
+
     def note_with_decisions(self, *likelihood_cells, config=None):
         note = self.standard_note()
         rows = "".join(f"| R{i} | finding | {c} | before/after | none | defer |\n"
@@ -473,6 +560,21 @@ class MeasureTests(unittest.TestCase):
         self.assertIn("FAIL likelihood: 3 of 4 row(s)", r.stdout)
         for row in ("R2: Possible", "R3: (empty)", "R4: Low"):
             self.assertIn(row, r.stdout)
+
+    def test_a_cell_citing_a_named_rows_rating_passes_and_is_listed(self):
+        # Run 6, W-4: cells said "per those rows" and the note was recorded with a FAIL.
+        r = self.note_with_decisions("🟡 **Likely**", "per A858", "same as W-3 and W-4",
+                                     "rated in CX-1")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("INFO likelihood: 3 row(s) cite another row's rating", r.stdout)
+        for row in ("R2: A858", "R3: W-3 and W-4", "R4: CX-1"):
+            self.assertIn(row, r.stdout)
+
+    def test_a_citation_that_names_no_row_still_fails(self):
+        r = self.note_with_decisions("per those rows", "see above", "per A858")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL likelihood: 2 of 3 row(s)", r.stdout)
+        self.assertIn("R1: per those rows", r.stdout)
 
     def test_unlikely_is_not_read_as_likely(self):
         r = self.note_with_decisions("Unlikelyish", config={"likelihood_levels": ["Likely"]})
@@ -659,6 +761,75 @@ class MeasureTests(unittest.TestCase):
         self.assertIn("INFO slots: no slots held", r.stdout)
 
 
+class TrialMergeTests(unittest.TestCase):
+    """measure_ready.py trial-merge (12/06/2026): a landing that would conflict is named before it
+    is relayed, and nothing in the worktree, its index or the repository's objects is written."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name).resolve()
+        self.main = self.dir / "main"
+        self.main.mkdir()
+        for args in (["init", "-q", "-b", "main"], ["config", "user.name", "t"],
+                     ["config", "user.email", "t@e"]):
+            self.git(self.main, *args)
+        (self.main / "a.txt").write_text("1\n2\n3\n")
+        self.git(self.main, "add", "a.txt")
+        self.git(self.main, "commit", "-qm", "base")
+        self.wt = self.dir / "wt"
+        self.git(self.main, "worktree", "add", "-q", "-b", "row", str(self.wt))
+        (self.main / "a.txt").write_text("1\nmain\n3\n")
+        self.git(self.main, "commit", "-qam", "main moved")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, env=GIT_ENV, check=True,
+                              capture_output=True, text=True).stdout
+
+    def trial(self, *extra):
+        return subprocess.run([PY, "-I", str(MEASURE), "trial-merge", str(self.wt), "--ref", "main", *extra],
+                              capture_output=True, text=True, timeout=60)
+
+    def test_an_uncommitted_change_that_would_conflict_is_named(self):
+        (self.wt / "a.txt").write_text("1\nrow\n3\n")
+        r = self.trial()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("would conflict in 1 file(s): a.txt", r.stdout)
+
+    def test_separate_files_merge_cleanly_untracked_included(self):
+        (self.wt / "b.txt").write_text("new\n")
+        r = self.trial()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("PASS merge:", r.stdout)
+        self.assertIn("1 uncommitted file(s)", r.stdout)
+
+    def test_a_committed_conflict_on_the_branch_is_named_too(self):
+        (self.wt / "a.txt").write_text("1\nrow\n3\n")
+        self.git(self.wt, "commit", "-qam", "row change")
+        r = self.trial()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("a.txt", r.stdout)
+
+    def test_nothing_in_the_worktree_or_repository_is_written(self):
+        (self.wt / "a.txt").write_text("1\nrow\n3\n")
+        (self.wt / "c.txt").write_text("untracked\n")
+        index = Path(self.git(self.wt, "rev-parse", "--path-format=absolute", "--git-path", "index").strip())
+        before = (self.git(self.wt, "status", "--porcelain"), index.read_bytes(),
+                  self.git(self.main, "count-objects", "-v"), self.git(self.main, "branch", "-a"))
+        self.trial()
+        after = (self.git(self.wt, "status", "--porcelain"), index.read_bytes(),
+                 self.git(self.main, "count-objects", "-v"), self.git(self.main, "branch", "-a"))
+        self.assertEqual(before, after)
+
+    def test_a_missing_ref_fails_without_trying(self):
+        r = subprocess.run([PY, "-I", str(MEASURE), "trial-merge", str(self.wt), "--ref", "nope"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL ref: nope: not found", r.stdout)
+
+
 class OverlapTests(unittest.TestCase):
     """measure_ready.py overlap: a row's file set that grew mid-run is caught at the next wake."""
 
@@ -758,6 +929,32 @@ class OverlapTests(unittest.TestCase):
         r = self.overlap("--row", "5a", str(a), "Mod/", "--ignore", ".claude/")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("PASS outside: 5a", r.stdout)
+
+    def test_untracked_claude_files_are_left_out_by_default(self):
+        # Run 6, W-2: 23 untracked .claude/ files read FAIL outside when --ignore was left out.
+        a = self.repo("a")
+        (a / ".claude" / "skills").mkdir(parents=True)
+        (a / ".claude" / "setup.txt").write_text("setup\n")
+        (a / ".claude" / "skills" / "link").write_text("setup\n")
+        (a / "a.txt").write_text("mine\n")
+        r = self.overlap("--row", "5a", str(a), "a.txt")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("PASS outside: 5a", r.stdout)
+        self.assertIn("5a: left out 2 untracked file(s) under .claude/", r.stdout)
+        r = self.overlap("--row", "5a", str(a), "a.txt", "--no-default-ignore")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL outside: 5a changed 2 file(s) it was not given", r.stdout)
+
+    def test_a_tracked_change_under_claude_still_counts(self):
+        a = self.repo("a")
+        (a / ".claude").mkdir()
+        (a / ".claude" / "settings.json").write_text("{}\n")
+        subprocess.run(["git", "add", ".claude/settings.json"], cwd=a, env=GIT_ENV, check=True)
+        subprocess.run(["git", "commit", "-qm", "settings"], cwd=a, env=GIT_ENV, check=True)
+        (a / ".claude" / "settings.json").write_text('{"changed": true}\n')
+        r = self.overlap("--row", "5a", str(a))
+        self.assertIn(".claude/settings.json", r.stdout)
+        self.assertNotIn("left out", r.stdout)
 
     def test_missing_worktree_is_a_fail_not_a_crash(self):
         r = self.overlap("--row", "5a", str(self.dir / "gone"), "a.txt")
@@ -2362,3 +2559,94 @@ class TimerFiredTests(unittest.TestCase):
         text = (SKILL_DIR / "SKILL.md").read_text()
         self.assertIn("echo fired >>", text)
         self.assertIn("On the timer's own firing turn, the\nfiring step's `--fired` check is this turn's check", text)
+
+
+class CompactionHookTests(unittest.TestCase):
+    """hooks/compaction_state.py (12/06/2026, from ravenseat): a focus before compaction and the
+    run-state or checkpoint file put back after it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.notes = Path(self.tmp.name).resolve() / "Application Support" / "notes"
+        self.notes.mkdir(parents=True)
+        self.transcript = self.notes.parent / "t.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def say(self, text):
+        with open(self.transcript, "a") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"content": text}}) + "\n")
+
+    def wrote(self, path, tool="Write"):
+        use = ({"type": "tool_use", "name": tool, "input": {"file_path": str(path), "content": "x"}}
+               if tool != "Bash" else
+               {"type": "tool_use", "name": "Bash", "input": {"command": f"cat > \"{path}\" <<'EOF'\nx\nEOF"}})
+        with open(self.transcript, "a") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"content": [use]}}) + "\n")
+
+    def hook(self, event, source=None, raw=None):
+        data = {"hook_event_name": event, "session_id": "s", "cwd": str(self.notes),
+                "transcript_path": str(self.transcript)}
+        if source:
+            data["source"] = source
+        if event == "PreCompact":
+            data.update(trigger="auto", custom_instructions=None)
+        return subprocess.run([PY, "-I", str(COMPACT_HOOK)], input=raw or json.dumps(data),
+                              capture_output=True, text=True, timeout=60)
+
+    def run_state(self, name="orcR8", state="on", body=""):
+        p = self.notes / f"{name}-RUN-STATE.md"
+        p.write_text(f"# Run state: {name}\n\n- State: **{state}** since 9:00 AM\n{body}")
+        return p
+
+    def test_a_coordinator_gets_a_focus_and_its_file_back(self):
+        rs = self.run_state(body="- E7: running, worktree /x\n")
+        self.wrote(rs, "Bash")
+        r = self.hook("PreCompact")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("coordinates an orchestrator run", r.stdout)
+        self.assertIn(str(rs), r.stdout)
+        r = self.hook("SessionStart", "compact")
+        ctx = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(ctx["hookEventName"], "SessionStart")
+        self.assertIn("E7: running, worktree /x", ctx["additionalContext"])
+
+    def test_other_session_starts_get_nothing(self):
+        rs = self.run_state()
+        self.wrote(rs, "Edit")
+        for source in ("startup", "resume", "clear"):
+            r = self.hook("SessionStart", source)
+            self.assertEqual((r.returncode, r.stdout), (0, ""), source)
+
+    def test_a_session_that_only_read_the_file_gets_nothing(self):
+        self.run_state()
+        self.say(f"Read `{self.notes / 'orcR8-RUN-STATE.md'}` to watch the run.")
+        self.assertEqual(self.hook("PreCompact").stdout, "")
+        self.assertEqual(self.hook("SessionStart", "compact").stdout, "")
+
+    def test_a_side_session_gets_its_newest_checkpoint_when_no_run_is_on(self):
+        old_rs = self.run_state(name="orcR7", state="off")
+        cp1 = self.notes / "e9-CHECKPOINT-A12.md"
+        cp1.write_text("step: old\n")
+        cp2 = self.notes / "e9-CHECKPOINT-A13.md"
+        cp2.write_text("step: build the fix\n")
+        os.utime(cp1, (1, 1))
+        self.wrote(old_rs, "Edit")
+        self.wrote(cp1)
+        self.wrote(cp2)
+        self.assertIn("side session", self.hook("PreCompact").stdout)
+        ctx = json.loads(self.hook("SessionStart", "compact").stdout)["hookSpecificOutput"]
+        self.assertIn("step: build the fix", ctx["additionalContext"])
+
+    def test_a_long_file_is_cut_under_the_cap_and_says_where_the_rest_is(self):
+        rs = self.run_state(body="x" * 30000)
+        self.wrote(rs)
+        ctx = json.loads(self.hook("SessionStart", "compact").stdout)["hookSpecificOutput"]
+        self.assertLess(len(ctx["additionalContext"]), 10000)
+        self.assertIn("read the rest of", ctx["additionalContext"])
+
+    def test_bad_input_never_blocks(self):
+        for raw in ("not json", json.dumps({"hook_event_name": "PreCompact", "transcript_path": "/nope"})):
+            r = self.hook("PreCompact", raw=raw)
+            self.assertEqual((r.returncode, r.stdout), (0, ""))

@@ -9,6 +9,7 @@
   measure_ready.py overlap --row LABEL WORKTREE [OWNED ...] [--row ...] [--stack A,B] [--ignore GLOB]
                            [--config CONFIG]
   measure_ready.py discard-check WORKTREE --ref REF [--base COMMIT] [--patch PATCH ...] [--ignore GLOB]
+  measure_ready.py trial-merge WORKTREE --ref REF [--ignore GLOB]
 
 check reads the note and measures what it claims, printing one line per check:
   PASS / FAIL  a claim measured now (exit 1 if any FAIL; exit 3 if nothing at all passed)
@@ -36,6 +37,10 @@ Checks:
                each worktree beyond its own or "none" (FAIL when the row is missing; INFO when it is
                there, so it never turns an otherwise unmeasured note into a pass). On 12/02/2026 three
                of five notes left the row out, gave the fact in prose, and passed (R4-2)
+  tests        WARN when the worktree, against the note's Base (else HEAD), removes a test
+               definition or adds a skip marker (config `test_patterns`: "definition" and "skip"
+               regex lists; Swift, Python and JavaScript defaults); never a FAIL on its own, since
+               some skips are deliberate; INFO when there is neither
   checkpoint   INFO only: the context reading at which the side session first wrote its checkpoint
                file (the note's "checkpoint first written at <tokens>") against the config's
                checkpoint_from_tokens (default 200000); says how late it was, or that the note
@@ -58,6 +63,8 @@ row whose file set grew mid-run is caught at the next wake, not at landing (SKIL
   shared       FAIL names each file changed in two rows, unless the pair was passed as --stack or
                the file is in single_writer_files (then INFO); PASS when no file is in two rows
 --ignore leaves out files the worktree setup adds (e.g. ".claude/*", or the folder form ".claude/").
+Untracked files under .claude/ are left out by default (an INFO line counts them); a tracked file
+there still counts. --no-default-ignore counts them too. discard-check has no such default.
 Exit 1 on any FAIL, 3 when nothing was measured.
 
 brief checks a brief before it is started or put on a card (SKILL.md step 3), so a brief copied
@@ -105,6 +112,16 @@ discard (SKILL.md step 6, item 6; R3-4, 12/01/2026). Every file the worktree cha
   size         INFO: the worktree's size on disk
 Exit 0 when nothing is unique (a candidate for discard), 1 when anything is (held), 2 on a usage
 error. The patches are applied in a temporary index and object folder, never the repository's.
+
+trial-merge says, before a landing is relayed, whether the worktree's work merges onto REF (the
+remote's main) without a conflict (12/06/2026, from ravenseat: a conflicting landing stops partway
+and leaves conflict markers in the project's main checkout). Its HEAD plus every uncommitted change
+(untracked files included, except untracked .claude/ files and --ignore matches) is built into a
+commit in a temporary index and object folder, and `git merge-tree --write-tree` (git 2.38+) merges
+it onto REF there:
+  merge        PASS: merges cleanly; FAIL: would conflict, naming each file
+Exit 0 clean, 1 on a conflict, 2 when the merge could not be tried. Nothing in the worktree, its
+index or the repository's objects is written.
 
 Every git call here is read-only: git runs with --no-optional-locks, so even git status does not
 refresh a side session's index.
@@ -197,6 +214,9 @@ def git(worktree, *args):
                           capture_output=True, check=True).stdout
 
 
+DEFAULT_UNTRACKED_IGNORE = ".claude/"
+
+
 def status_entries(worktree):
     """(code, path, source) for every changed, added, deleted or untracked (not ignored) path;
     source is the old path of a rename or copy, else None."""
@@ -244,6 +264,15 @@ def has_level(cell, levels):
     return any(re.search(rf"(?<![\w/-]){re.escape(lv)}(?![\w/-])", cell, re.IGNORECASE) for lv in levels)
 
 
+# A cell may cite another row's rating instead of repeating it, if it names that row: "per A858",
+# "same as W-3 and W-4", "rated in CX-1". "per those rows" names none and still fails (run 6, W-4:
+# a coordinator recorded a note whose cells said "per those rows", against step 5's rule).
+ROW_ID = r"[A-Z]{1,5}-?\d+[a-z]?"
+LIKELIHOOD_CITATION = re.compile(
+    rf"\b(?:per|see|same as|as in|rated (?:in|at|on)|from)\s+(?:rows?\s+)?({ROW_ID}"
+    rf"(?:\s*(?:,|and|&)\s*{ROW_ID})*)(?![\w-])")
+
+
 def check_likelihood(text, cfg):
     levels = cfg.get("likelihood_levels") or DEFAULT_LIKELIHOOD_LEVELS
     section = re.search(r"^## Open decisions[^\n]*\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
@@ -263,17 +292,25 @@ def check_likelihood(text, cfg):
     if not rows:
         report("SKIP", "likelihood", "the 'Open decisions' table has no rows")
         return
-    bad = []
+    bad, cited = [], []
     for r in rows:
         cells = [c.strip() for c in r.strip("|").split("|")]
         cell = cells[col] if col < len(cells) else ""
-        if not has_level(cell, levels):
+        if has_level(cell, levels):
+            continue
+        citation = LIKELIHOOD_CITATION.search(cell)
+        if citation:
+            cited.append(f"{cells[0] or '?'}: {citation.group(1)}")
+        else:
             bad.append(f"{cells[0] or '?'}: {cell or '(empty)'}")
+    if cited:
+        report("INFO", "likelihood", f"{len(cited)} row(s) cite another row's rating; check each "
+               "cited row has one: " + "; ".join(cited))
     if bad:
         report("FAIL", "likelihood", f"{len(bad)} of {len(rows)} row(s) name no level from "
                f"{', '.join(levels)}: " + "; ".join(bad))
     else:
-        report("INFO", "likelihood", f"{len(rows)} row(s), each on the scale")
+        report("INFO", "likelihood", f"{len(rows)} row(s), each on the scale or citing a row")
 
 
 def check_other_worktrees(text):
@@ -496,8 +533,18 @@ def overlap(a):
             report("FAIL", "files", f"{label}: {wt}: cannot read it as a git worktree "
                    f"({err.decode(errors='replace').strip()[:120] or e})")
             continue
-        paths = {p for _, path, src in entries for p in (path, src) if p}
+        setup = set()
+        if not a.no_default_ignore:
+            # Untracked files under .claude/ are the app's own worktree setup, never a row's work
+            # (run 6, W-2: 23 of them read FAIL outside when a coordinator left out --ignore).
+            setup = {path for code, path, _ in entries
+                     if code == "??" and path.startswith(DEFAULT_UNTRACKED_IGNORE)
+                     and not matches(path, a.ignore)}
+        paths = {p for _, path, src in entries for p in (path, src) if p} - setup
         paths = sorted(p for p in paths if not matches(p, a.ignore))
+        if setup:
+            report("INFO", "files", f"{label}: left out {len(setup)} untracked file(s) under "
+                   f"{DEFAULT_UNTRACKED_IGNORE} (default; --no-default-ignore keeps them)")
         changed[label] = set(paths)
         listed = ", ".join(paths[:10]) + (f", and {len(paths) - 10} more" if len(paths) > 10 else "")
         report("INFO", "files", f"{label}: {len(paths)} changed" + (f": {listed}" if paths else ""))
@@ -617,6 +664,76 @@ def discard_check(a):
     print(f"---- {unique} unique, {len(changed) - unique} carried: "
           + ("held" if unique else "a candidate for discard"))
     return 1 if unique else 0
+
+
+def trial_merge(a):
+    """Merge the worktree's state (HEAD plus every uncommitted change) onto REF with
+    `git merge-tree --write-tree`, in a temporary index and object folder: the worktree, its index
+    and the repository's own objects are never written. A conflict names the files."""
+    import shutil
+    import tempfile
+    wt = a.worktree
+    if not os.path.isdir(wt):
+        report("FAIL", "worktree", f"{wt}: missing")
+        return 1
+    try:
+        git(wt, "rev-parse", "--verify", "--quiet", a.ref + "^{commit}")
+    except subprocess.CalledProcessError:
+        report("FAIL", "ref", f"{a.ref}: not found in {wt} (fetch first)")
+        return 1
+    except OSError as e:
+        report("FAIL", "worktree", f"{wt}: {e}")
+        return 1
+    tmp = tempfile.mkdtemp(prefix="trial-merge-")
+    try:
+        common = git(wt, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"),
+                   GIT_OBJECT_DIRECTORY=os.path.join(tmp, "objects"),
+                   GIT_ALTERNATE_OBJECT_DIRECTORIES=os.path.join(common, "objects"),
+                   GIT_AUTHOR_NAME="trial-merge", GIT_AUTHOR_EMAIL="trial-merge@localhost",
+                   GIT_COMMITTER_NAME="trial-merge", GIT_COMMITTER_EMAIL="trial-merge@localhost")
+        os.makedirs(env["GIT_OBJECT_DIRECTORY"])
+
+        def run(*args, check=True):
+            return subprocess.run(["git", "--no-optional-locks", "-C", wt, *args],
+                                  capture_output=True, env=env, check=check)
+
+        head = git(wt, "rev-parse", "HEAD").decode().strip()
+        run("read-tree", head)
+        changed = set(git(wt, "diff", "--name-only", "-z", "HEAD").decode("utf-8", "surrogateescape").split("\0"))
+        changed |= {path for code, path, _ in status_entries(wt)
+                    if code == "??" and not path.startswith(DEFAULT_UNTRACKED_IGNORE)}
+        changed = sorted(p for p in changed if p and not matches(p, a.ignore))
+        for path in changed:
+            full = os.path.join(wt, path)
+            if os.path.isfile(full) and not os.path.islink(full):
+                blob = run("hash-object", "-w", "--no-filters", "--", full).stdout.decode().strip()
+                mode = "100755" if os.access(full, os.X_OK) else "100644"
+                run("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}")
+            else:
+                run("update-index", "--force-remove", "--", path)
+        tree = run("write-tree").stdout.decode().strip()
+        state = run("commit-tree", tree, "-p", head, "-m", "trial merge").stdout.decode().strip()
+        r = run("merge-tree", "--write-tree", "--name-only", "--no-messages", a.ref, state, check=False)
+        out = r.stdout.decode("utf-8", "surrogateescape").splitlines()
+        where = f"{wt} ({len(changed)} uncommitted file(s) on head {head[:8]}) onto {a.ref}"
+        if r.returncode == 0:
+            report("PASS", "merge", f"{where}: merges cleanly")
+            return 0
+        if r.returncode == 1:
+            files = sorted(set(out[1:]))
+            report("FAIL", "merge", f"{where}: would conflict in {len(files)} file(s): " + ", ".join(files)
+                   + ". Relay no landing; take it to the decision place")
+            return 1
+        report("FAIL", "merge", f"git merge-tree failed (exit {r.returncode}): "
+               f"{r.stderr.decode(errors='replace').strip()[:160]} (needs git 2.38 or later)")
+        return 2
+    except subprocess.CalledProcessError as e:
+        report("FAIL", "merge", f"cannot build the worktree's state: "
+               f"{(e.stderr or b'').decode(errors='replace').strip()[:160]}")
+        return 2
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def squash(text):
@@ -806,6 +923,76 @@ def carry(a):
     return 1 if "FAIL" in results else 0
 
 
+# Weakened tests (12/06/2026, from ravenseat): a side session can delete a failing test or add a skip
+# and still report green. These are WARN lines, never a FAIL on their own: some skips are deliberate.
+DEFAULT_TEST_PATTERNS = {
+    "definition": [r"^\s*@Test\b", r"^\s*(?:override\s+)?func\s+test\w*\s*\(",
+                   r"^\s*(?:async\s+)?def\s+test\w*\s*\(", r"^\s*(?:it|test)\s*\(\s*['\"`]"],
+    "skip": [r"\bXCTSkip", r"@Test\s*\(\s*\.disabled", r"\.disabled\s*\(", r"pytest\.mark\.skip",
+             r"unittest\.skip", r"\b(?:it|test|describe)\.skip\s*\(", r"^\s*x(?:it|describe)\s*\("],
+}
+BASE_LINE = re.compile(r"^\W*Base:\W*([0-9a-f]{7,40})\b", re.MULTILINE)
+MAX_UNTRACKED_BYTES = 1_000_000
+
+
+def changed_lines(wt, base):
+    """(removed, added) lines of the worktree against base: committed and uncommitted changes to
+    tracked files, plus every line of an untracked file as added."""
+    diff = git(wt, "diff", "--no-color", "--no-ext-diff", "-U0", base).decode("utf-8", "replace")
+    removed, added = [], []
+    for line in diff.splitlines():
+        if line.startswith(("--- a/", "--- /dev/null", "+++ b/", "+++ /dev/null")):
+            continue
+        if line.startswith("-"):
+            removed.append(line[1:])
+        elif line.startswith("+"):
+            added.append(line[1:])
+    for code, path, _ in status_entries(wt):
+        full = os.path.join(wt, path)
+        if code == "??" and os.path.isfile(full) and os.path.getsize(full) <= MAX_UNTRACKED_BYTES:
+            with open(full, encoding="utf-8", errors="replace") as f:
+                added.extend(f.read().splitlines())
+    return removed, added
+
+
+def check_tests(text, cfg):
+    wt = line_path_after(text, "Worktree")
+    if not wt or not os.path.isdir(wt):
+        report("SKIP", "tests", "no readable Worktree path (the worktree check says why)")
+        return
+    m = BASE_LINE.search(text)
+    base = m.group(1) if m else "HEAD"
+    pats = dict(DEFAULT_TEST_PATTERNS, **(cfg.get("test_patterns") or {}))
+    try:
+        definition = [re.compile(p) for p in pats["definition"]]
+        skip = [re.compile(p) for p in pats["skip"]]
+    except re.error as e:
+        report("FAIL", "tests", f"config test_patterns has a bad pattern: {e}")
+        return
+    try:
+        removed, added = changed_lines(wt, base)
+    except (subprocess.CalledProcessError, OSError) as e:
+        err = getattr(e, "stderr", b"") or b""
+        report("SKIP", "tests", f"cannot diff {wt} against {base[:8]} "
+               f"({err.decode(errors='replace').strip()[:120] or e})")
+        return
+    kept = {ln.strip() for ln in added}
+    gone = [ln.strip() for ln in removed if any(p.search(ln) for p in definition) and ln.strip() not in kept]
+    was = {ln.strip() for ln in removed}
+    skips = [ln.strip() for ln in added if any(p.search(ln) for p in skip) and ln.strip() not in was]
+    where = f"against {base[:8]}" + ("" if m else " (the note names no Base, so HEAD)")
+    if gone:
+        report("WARN", "tests", f"{len(gone)} test definition(s) removed {where}: "
+               + "; ".join(g[:80] for g in gone[:5]) + (" ..." if len(gone) > 5 else "")
+               + ". Ask the side session why before recording")
+    if skips:
+        report("WARN", "tests", f"{len(skips)} skip marker(s) added {where}: "
+               + "; ".join(s[:80] for s in skips[:5]) + (" ..." if len(skips) > 5 else "")
+               + ". Ask the side session why before recording")
+    if not gone and not skips:
+        report("INFO", "tests", f"no test definition removed and no skip marker added {where}")
+
+
 def check(a):
     with open(a.note, encoding="utf-8") as f:
         text = f.read()
@@ -815,6 +1002,7 @@ def check(a):
     check_fingerprint(text, cfg, a.no_fingerprint)
     check_likelihood(text, cfg)
     check_other_worktrees(text)
+    check_tests(text, cfg)
     info_checkpoint(text, cfg)
     info_processes(cfg)
     info_slots(a.config)
@@ -855,6 +1043,8 @@ def main():
     o.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                    help="leave out matching paths, e.g. files the worktree setup adds: "
                         "\".claude/*\" or the folder \".claude/\"")
+    o.add_argument("--no-default-ignore", action="store_true",
+                   help="count untracked files under .claude/ too (left out by default)")
     o.add_argument("--config")
     dc = sub.add_parser("discard-check")
     dc.add_argument("worktree")
@@ -863,6 +1053,11 @@ def main():
     dc.add_argument("--patch", action="append", default=[], help="a recorded patch, in landing order")
     dc.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                     help="leave out matching paths, e.g. \".claude/\" or \"build/\"")
+    tm = sub.add_parser("trial-merge")
+    tm.add_argument("worktree")
+    tm.add_argument("--ref", required=True, help="the remote's main, e.g. origin/main (fetch first)")
+    tm.add_argument("--ignore", action="append", default=[], metavar="GLOB",
+                    help="leave out matching uncommitted paths, e.g. \"build/\"")
     rs = sub.add_parser("run-state")
     rs.add_argument("run_state")
     rs.add_argument("--session", action="append", default=[], metavar="ID",
@@ -872,6 +1067,8 @@ def main():
     a = p.parse_args()
     if a.cmd == "discard-check":
         return discard_check(a)
+    if a.cmd == "trial-merge":
+        return trial_merge(a)
     if a.cmd == "run-state":
         return run_state(a)
     if a.cmd == "carry":

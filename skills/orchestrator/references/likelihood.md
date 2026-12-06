@@ -8,6 +8,11 @@ they use) define a likelihood scale, use theirs, and set `likelihood_levels` in 
 `measure_ready.py` accepts its words. Otherwise this file is the scale. Its words match unforget's
 `@likelihood:` tokens, so a ledger kept with unforget reads the same way.
 
+**Citing another row's rating.** A row whose likelihood is another row's may cite it instead of
+repeating it, naming the row: `per A858`, `same as W-3 and W-4`, `rated in CX-1`. A citation that
+names no row ("per those rows") is not a rating. The coordinator checks that each cited row has a
+rating before recording (step 5).
+
 ## The scale
 
 | Write | Means |

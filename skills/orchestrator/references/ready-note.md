@@ -55,7 +55,7 @@ it), any build stopped under memory pressure (exit 76) and its rerun,
 and what was left on disk (simulators, build folders) and why.
 
 **Context:** baseline <tokens> (your first `get_usage` reading after the brief's opening reads,
-before your first change); now <tokens> of <window> (measured just before writing this note), so
+before your first change); startup: <its `get_usage` categories with tokens, largest first>; now <tokens> of <window> (measured just before writing this note), so
 <tokens> since baseline; checkpoint first written at <tokens> (the reading just before your first
 checkpoint write) | checkpoint not needed (below the figure); compacted since the brief: <yes | no>;
 handoff: <context | none>. Write
@@ -77,8 +77,10 @@ whether the fixes got a second pass.>
 
 One row per decision or open finding. Every row has a likelihood, written level first as
 `references/likelihood.md` shows (for example `🟡 **Unlikely** · 5g (reasoned)`), or on the user's
-own scale when the brief names one. `measure_ready.py` fails a row whose Likelihood cell has no
-level from the scale.
+own scale when the brief names one, or a citation of another row's rating that names the row
+(`per A858`, `same as W-3 and W-4`); "per those rows" names none. `measure_ready.py` fails a row
+whose Likelihood cell has neither, and lists each citation so the coordinator checks the cited row
+has a rating.
 
 | Row | Decision or finding | Likelihood | Before / after for the user | Data at risk | Recommendation |
 |---|---|---|---|---|---|

@@ -121,9 +121,11 @@ message says you are not needed or stood down, stop without reading anything.">
 Worktree setup: <config worktree_setup steps, e.g. link an untracked secrets file>.
 
 Builds take turns. Run every build or test command through the build slot, never directly:
-  python3 -I "<skill dir>/scripts/build_slot.py" run --config "<absolute path of the project config>" --label "<short name>" --expect-minutes <your estimate> --log <the file your command writes> -- <your command>
+  python3 -I "<skill dir>/scripts/build_slot.py" run --config "<absolute path of the project config>" --label "<short name>" --kind <platform>-<build | test> --expect-minutes <your estimate> --log <the file your command writes> -- <your command>
 The config supplies the lock folder, slot count, wait time, gate and memory-pressure abort, so
-nothing needs quoting. Give every run your own estimate with --expect-minutes: the slot stops a run
+nothing needs quoting. --kind names the platform and whether it builds or tests (e.g. macos-test,
+ios-build): at most one run of a kind holds a slot at once, so two test runs on one platform never
+overlap even when the machine has more than one slot. Give every run your own estimate with --expect-minutes: the slot stops a run
 at three times it (builds.overrun_factor) and exits 78, "timed out", which is neither a pass nor a
 fail. Record it as timed out and do not rerun it unchanged: find out why first, or carry it forward.
 The coordinator's checks compare each held slot with its estimate. Start it with your shell tool's own tracked background mode, never with a
@@ -173,7 +175,7 @@ process id), send the coordinator one line with what you saw, and keep waiting;
 end it only when the coordinator says so.
 
 Run every break-the-fix check (a negative control) with break_check.py, never a script of your own:
-  python3 -I "<skill dir>/scripts/break_check.py" run --id <check name> --attempts "<notes folder>/<short name>-attempts.jsonl" --file <the file to break> --find <exact text> --replace <broken text> --build <compile-only command> --trial <one test that should catch it> --check <the run that should catch it> --expect-minutes <your estimate> --slot-config "<absolute path of the project config>" --label "<short name>"
+  python3 -I "<skill dir>/scripts/break_check.py" run --id <check name> --attempts "<notes folder>/<short name>-attempts.jsonl" --file <the file to break> --find <exact text> --replace <broken text> --build <compile-only command> --trial <one test that should catch it> --check <the run that should catch it> --expect-minutes <your estimate> --slot-config "<absolute path of the project config>" --label "<short name>" --kind <platform>-test
 It applies the break only if the text matches exactly once, builds before testing, runs the one-test
 trial before the longer check, limits each run, and always restores the file and checks its hash.
 Each check gets two attempts. An attempt fails when the break does not apply or build, a run times

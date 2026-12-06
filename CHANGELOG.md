@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.0.2 (unreleased)
+
+Built in a copy of `c09c0a2` on 12/06/2026. Not yet through a real run.
+
+**Fixed: run 6's known issues in 1.0.1 (W-2 to W-5).**
+- The file watch no longer reads FAIL `outside` on a worktree's untracked `.claude/` files (W-2).
+  `measure_ready.py overlap` leaves them out by default and counts them on an INFO line; a tracked
+  file under `.claude/` still counts, and `--no-default-ignore` counts the untracked ones too.
+  `discard-check` keeps no such default, since it guards against losing work.
+- Build slots keep two runs of one kind apart (W-3). `build_slot.py run --kind macos-test` (and
+  `break_check.py --kind`, passed to every step): at most one run of a kind holds a slot at once,
+  however many slots there are. The check and the record happen under one lock, so two runs that
+  start together cannot both pass. The brief asks every run for its kind; `status` shows it.
+- A Likelihood cell may cite another row's rating by naming it (W-4, the user's choice of option a):
+  `per A858`, `same as W-3 and W-4`, `rated in CX-1` pass, and each citation is listed for the
+  coordinator to check; "per those rows" names no row and still fails. Step 5's "record nothing on
+  a FAIL" stays as it was.
+- The timer text says to start the wait as a tracked background command, never with `&` (W-5).
+
+**New.**
+- `measure_ready.py check` warns when the worktree, against the note's Base, removes a test
+  definition or adds a skip marker (config `test_patterns`; Swift, Python and JavaScript defaults).
+  A WARN, never a FAIL on its own; step 5 asks the side session why and records the answer.
+- `measure_ready.py trial-merge <worktree> --ref <remote>/<main>` merges the row's work (uncommitted
+  changes included) onto the remote's main with `git merge-tree`, in a temporary index and object
+  folder, and names any conflicting file. Step 7 runs it before asking for a landing and again
+  before relaying one; a standing approval requires it clean.
+- Side sessions are watched with `notify_when_idle` (step 3): one notice when a side session ends a
+  turn with nothing queued or exits. Address it by its `ListAgents` name; the timer stays the
+  backstop.
+- An optional compaction hook (`hooks/compaction_state.py`, PreCompact and SessionStart `compact`):
+  it tells the summary what to keep and puts the run-state or checkpoint file back into context when
+  a compaction ends. It acts only in a session that wrote the file (a Write or Edit tool call, or a
+  Bash command), so a session watching someone else's run gets nothing. Idea from ravenseat.
+- A break-even line on hand-off decisions, advice only (the user's request, 12/06/2026): carry-on's
+  report says after how many replies a fresh session pays back its takeover, and with
+  `--replies-left` what starting fresh would save or cost. Step 8 and the coordinator hand-off card
+  quote it with its limits (context growth left out; cached re-reads not measured); the hand-off
+  points still decide. Needs the carry-on copy synced to the carry-on commit that adds it.
+- A startup-size line at takeover: the baseline's largest `get_usage` parts, in step 0's message,
+  the run-state file and every READY note, with the user's lever when fixed startup dominates.
+
+**Documentation.**
+- README: a Windows install note (`mklink /D`, or copy the folders; untested on Windows), and how to
+  let side sessions' messages reach a coordinator (`crossSessionInbound`).
+- SKILL.md's PROVISIONAL banner names the evidence through run 6.
+
 ## 1.0.1 (12/04/2026)
 
 Built in a copy of `4e03c0d` on 12/03/2026. Release gate: run 6 on bundle `25f73fb` (12/03-04/2026)

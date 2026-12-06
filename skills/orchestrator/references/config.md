@@ -21,6 +21,11 @@ runs or a path is used:
 | `{handoff}` | The handoff path from a READY note | `review.fingerprint_command`, `review.standing_authorize_command`, `review.reply_command` |
 | `{fingerprint}` | The fingerprint line recomputed just before the send | `review.standing_authorize_command` |
 
+**Not in this file: messages between sessions.** Side sessions report through Claude Code's own
+`crossSessionInbound` setting, not through this config. A coordinator that skips permission prompts
+has messages from prompting side sessions held, and the desktop app drops a held message after five
+minutes; the README's Install section says how to set it to `"accept"`.
+
 ## Fields
 
 Types: *string*, *number*, *list of strings*, *argv* (a list of strings run without a shell: the
@@ -42,6 +47,7 @@ string run by a shell, quoting and all). A default applies when the field is mis
 | `cards_while_side_sessions_run` | string | optional | `"start_or_send"` | present mode | `"start_or_send"`: while a side session runs, only a start or a send is a card, other questions go in text, so no open card holds a READY note or a timer check. `"always"`: every question is a card, and READY notes and timer checks wait while one is open (SKILL.md, "While side sessions run, a card stops the run") | Default |
 | `fast_forward_main_checkout` | true/false | optional | false | step 6 | After each landing, fast-forward the project's main checkout (`git merge --ff-only`) when it has no commit the remote lacks and no uncommitted change to a file the landing touched. Off: each landing line only says how far behind it is | Off |
 | `hooks_expected` | string | optional | none | steps 0, 0a | Text a project hook prints at session start (in a hook note this session can see). Present: "project hooks: active"; absent: "not loaded". A project whose `.claude/` folder sits below the git root loses its hooks in worktree sessions (the app reads settings from the worktree's top), so a coordinator and side sessions started in worktrees run without them; fix that in the project (a settings file at the git root) or accept it | Step 0 says "project hooks: unknown" |
+| `test_patterns` | object: `definition` and `skip`, each a list of regular expressions | optional | Swift (`@Test`, `func test…`, `XCTSkip`, `.disabled`), Python (`def test…`, `pytest.mark.skip`, `unittest.skip`) and JavaScript (`it(`, `test(`, `.skip(`, `xit(`) | step 5 | What `measure_ready.py check` reads as a test definition and as a skip marker, to WARN when a row removes one or adds the other. Either key replaces its default list | The defaults |
 | `likelihood_levels` | list of strings | optional | Probable, Likely, Unlikely, Rare, Improbable, uncertain, n/a | brief, step 5, step 7 | The words a likelihood may use; set it only when the user's own scale differs from `references/likelihood.md` | The default scale |
 | `models.build`, `models.design` | string | optional | none | step 2 | Models used only when the user has no model-routing rule | Ask (away mode: do not start the row) |
 | `successor_after_takeover_tokens` | number | optional | 250000 | brief, step 8 | Work, in tokens, a side session may do after its takeover baseline (its first `get_usage` reading after the brief's opening reads, before its first change). Past baseline + this, the next round goes to a successor, and the side session writes its READY note at the next still point instead of starting a new phase | Default |
@@ -56,7 +62,7 @@ string run by a shell, quoting and all). A default applies when the field is mis
 | `successor_at_context_tokens` | number | deprecated | none | step 0 | The absolute trigger before 11/25/2026. Still read, as `successor_after_takeover_tokens`, when that key is absent (now counted from the baseline); step 0 says so. Ignored when the new key is set | Nothing |
 | `successor_at_context_pct` | number | retired | none | step 0 | Replaced by token fields on 11/22/2026. Ignored if present; step 0 says so | Nothing |
 | `builds.max_parallel_builders` | number | optional | 3 | step 3 | Build rows running at once, inside `limits.max_running_sessions` | Default |
-| `builds.max_concurrent_builds` | number | optional | 1 | step 3, slot | Build slots on the machine. With a gate that refuses while any build process runs (`--no-process xcodebuild`), more than 1 has no effect: the gate holds every second build | Default |
+| `builds.max_concurrent_builds` | number | optional | 1 | step 3, slot | Build slots on the machine. With a gate that refuses while any build process runs (`--no-process xcodebuild`), more than 1 has no effect: the gate holds every second build. Runs of one kind (`--kind`, e.g. `macos-test`) never hold two slots at once | Default |
 | `builds.lock_dir` | string (path, local disk) | optional | `~/.claude/orchestrator-locks` | slot | Folder of slot lock files, shared by every project on the machine | Default |
 | `builds.lock_wait_minutes` | number | optional | 60 | slot | How long a build waits for a slot and a passing gate | Default |
 | `builds.gate_command` | shell string | optional | none | slot | Must exit 0 before a build starts; exit 2, 126 or 127 means the gate itself is broken (slot exits 77). `scripts/machine_gate.py check ...` is a ready gate | Only the brief's prose checks (`build_gate`); said in step 0 |

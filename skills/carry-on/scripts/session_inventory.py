@@ -142,6 +142,27 @@ def handoff_limits(d):
     return limits, notes
 
 
+def break_even_lines(b, p):
+    """The break-even report: one line, plus one more when --replies-left was given."""
+    if p["baseline"] is None or p["context"] is None:
+        return []
+    caveat = ("Advice only: the hand-off points decide. Context growth is left out, and cached re-reads "
+              "may count for less against usage limits (not measured), which would move this later")
+    if b.get("replies_to_pay_back") is None:
+        return [f"  break-even: none yet; context ({p['context']:,}) is not above the takeover cost "
+                f"({p['baseline']:,}), so a fresh session saves nothing per reply. {caveat}"]
+    L = [f"  break-even: a fresh session's takeover costs about {b['takeover']:,} (this session's baseline); "
+         f"each reply here re-reads about {p['context']:,}, so starting fresh pays back after about "
+         f"{b['replies_to_pay_back']:g} replies. {caveat}"]
+    s = b.get("saving_with_replies_left")
+    if s is not None:
+        n = b["replies_left"]
+        L.append(f"  with about {n} replies left: starting fresh "
+                 + (f"saves about {s:,} tokens" if s > 0 else
+                    f"costs about {-s:,} more tokens" if s < 0 else "costs the same"))
+    return L
+
+
 def handoff_point(limit, baseline=None, context=None):
     """Where a session hands off: at an item boundary once its
     context reaches baseline + after_takeover, mid-item at the hard ceiling, whichever comes first.
@@ -161,10 +182,32 @@ def handoff_point(limit, baseline=None, context=None):
     return out
 
 
-def handoff_section(d, role, baseline=None, context=None):
+def break_even(baseline=None, context=None, replies_left=None):
+    """Advice only: when starting a fresh session would cost less than continuing here.
+    Every reply re-reads the whole context, so a reply here costs about `context` tokens and one in a
+    fresh session about its takeover. The fresh session's takeover is estimated by this session's own
+    baseline (measured, never guessed): it read about the same things to start. A fresh session pays
+    back its takeover after takeover / (context - takeover) replies. Context growth is left out, which
+    understates continuing's cost; cached re-reads may count for less against plan limits (not
+    measured), which overstates it. The hand-off points still decide; this line only advises."""
+    out = {"takeover": baseline, "replies_to_pay_back": None, "saving_with_replies_left": None,
+           "replies_left": replies_left}
+    if baseline is None or context is None or baseline <= 0:
+        return out
+    per_reply = context - baseline
+    if per_reply <= 0:
+        return out
+    out["replies_to_pay_back"] = round(baseline / per_reply, 1)
+    if replies_left is not None:
+        out["saving_with_replies_left"] = replies_left * per_reply - baseline
+    return out
+
+
+def handoff_section(d, role, baseline=None, context=None, replies_left=None):
     limits, notes = handoff_limits(d)
     return {"role": role, "limits": limits, "notes": notes,
-            "this_session": handoff_point(limits[role], baseline, context)}
+            "this_session": handoff_point(limits[role], baseline, context),
+            "break_even": break_even(baseline, context, replies_left)}
 
 
 def config_problems(d):
@@ -891,6 +934,7 @@ def handoff_lines(h):
                  else "below the hard ceiling (no baseline, so the hand-off point is unknown)")
         work = "" if p["work_since_baseline"] is None else f", {p['work_since_baseline']:,} since baseline"
         L.append(f"  context now: {p['context']:,} total{work}; {state}")
+    L.extend(break_even_lines(h.get("break_even") or {}, p))
     L.extend(f"  ! {n}" for n in h["notes"])
     return L
 
@@ -1073,12 +1117,16 @@ def main(argv=None):
                          "brief or continuation said to read first; the report then computes the hand-off point")
     ap.add_argument("--context", type=int, metavar="TOKENS",
                     help="this session's context now (get_usage); the report says which side of each line it is on")
+    ap.add_argument("--replies-left", type=int, metavar="N",
+                    help="with --takeover-baseline and --context: about how many replies the work left needs; "
+                         "the break-even line then says what starting fresh would save or cost")
     ap.add_argument("--coordinator", action="store_true",
                     help="this session coordinates a run (orchestrator): use the coordinator hand-off keys")
     a = ap.parse_args(argv)
     if a.untracked_list and not a.out:
         ap.error("--untracked-list needs --out LIST")
-    for flag, v in (("--takeover-baseline", a.takeover_baseline), ("--context", a.context)):
+    for flag, v in (("--takeover-baseline", a.takeover_baseline), ("--context", a.context),
+                    ("--replies-left", a.replies_left)):
         if v is not None and v < 0:
             ap.error(f"{flag} must be 0 or more tokens")
     path = find_config(a.config)
@@ -1105,7 +1153,7 @@ def main(argv=None):
         "config": str(cfg.path),
         "project_rules": cfg.get("project_rules", default=[]),
         "handoff": handoff_section(cfg.d, "coordinator" if a.coordinator else "worker",
-                                   a.takeover_baseline, a.context),
+                                   a.takeover_baseline, a.context, a.replies_left),
         "measured_at": dt.datetime.now().isoformat(timespec="seconds"),
         "git": gitinfo,
         "processes": processes(cfg),

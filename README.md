@@ -124,6 +124,21 @@ ln -s "$PWD/Orchestrator/skills/orchestrator" ~/.claude/skills/orchestrator
 ln -s "$PWD/Orchestrator/skills/carry-on" ~/.claude/skills/carry-on
 ```
 
+On Windows a standard shell has no `ln -s`. Link each folder with `mklink /D` (from an administrator
+Command Prompt, or with Developer Mode on), for example
+`mklink /D "%USERPROFILE%\.claude\skills\orchestrator" "%CD%\Orchestrator\skills\orchestrator"`,
+or copy the two folders into `%USERPROFILE%\.claude\skills\` (and copy them again after each
+update). Orchestrator has only been run on a Mac; it has not been tried on Windows.
+
+**Let side sessions reach the coordinator.** Side sessions report to the coordinator with messages
+between sessions. With the `crossSessionInbound` setting unset, Claude Code delivers them, except
+that it holds a message for approval when the coordinator skips permission prompts and the sender
+does not. The desktop app cannot show that approval, so a held message is dropped after five
+minutes, and a side session's report or question never arrives. If you run the coordinator without
+permission prompts, or have set `crossSessionInbound` to `hold` or `refuse`, set it to `"accept"` in
+`~/.claude/settings.json` (or the `/config` row "Messages from your other sessions"). A project
+setting can only make it stricter.
+
 Install **either** this repository **or** carry-on on its own, not both: two skills named `carry-on`
 would collide.
 
@@ -155,6 +170,19 @@ python3 -I "$HOME/.claude/skills/orchestrator/hooks/suggest_orchestrator.py"
 ```
 
 Use `$HOME`, not `~`: inside double quotes the shell does not expand `~`.
+
+**Optional compaction hook.** The app can compact a long session's history at any time. This hook
+tells the summary what to keep, then puts the coordinator's run-state file (or a side session's
+checkpoint file) back into context as soon as the compaction ends. It acts only in a session that
+wrote such a file; every other session gets nothing. Register the same command under
+`hooks.PreCompact` and under `hooks.SessionStart` with the matcher `compact`:
+
+```text
+python3 -I "$HOME/.claude/skills/orchestrator/hooks/compaction_state.py"
+```
+
+Put it in `~/.claude/settings.json`, or in the project's `.claude/settings.json` at the git root: a
+desktop session in a worktree reads its hooks from the main checkout.
 
 **Then type `/orchestrator`** in the session you want as the coordinator, followed by the tasks or
 ledger rows you want run.

@@ -7,10 +7,11 @@ disable-model-invocation: true
 # orchestrator: coordinate side sessions, build nothing
 
 > **PROVISIONAL.** Evidence: the runs that coordinated one app's 1.0 release blockers from
-> 11/19/2026 to 11/30/2026, across many coordinator sessions handing off to each other, with away
-> mode on several nights. Revisits on 11/23, 11/27 and 11/30/2026 answered the checklist below; the
-> rules added on 11/30 have no field use yet. Revisit after 2 to 3 more runs; `references/revisit.md`
-> says what to check.
+> 11/19/2026 to 12/04/2026, across many coordinator sessions handing off to each other, with away
+> mode on several nights. Runs 1 to 6 (11/30 to 12/04/2026) each have a written result in
+> `revisits/`; run 6 met every real-run step on the code released as 1.0.1. Some rules have not had
+> an occasion to fire yet, and the newest revisit lists them. Revisit after each further run;
+> `references/revisit.md` says what to check.
 
 **The user invokes this; it never invokes itself** (`disable-model-invocation: true`; keep it). A
 session that hears the user describe this pattern without typing the command asks the user to type
@@ -274,6 +275,8 @@ Also in that message:
   acted on and leave it away"). *Why:* a bare /orchestrator typed to mean away mode left the run in
   present mode, and nothing said so (11/30/2026); a plain "I'm leaving" now does it, since
   Orchestrator is already on.
+- **What startup costs**, one line: this session's baseline and its largest parts (step 8, "What
+  the baseline is made of"), and, when the fixed startup is most of it, the lever that is the user's.
 - **Project hooks**, one line: "project hooks: active | not loaded | unknown" (config `hooks_expected`).
   A project whose `.claude/` folder sits below the git root loses its hooks in worktree sessions,
   so its guardrails are off for this session and every side session; say so plainly.
@@ -485,6 +488,16 @@ For each candidate row:
 2.6) is one side session with the brief's batch block. Report each start in one line. Start nothing
 past the run limits, the running-session cap or the weekly pace check in step 4a.
 
+**Ask to hear when it stops.** After each start, subscribe once: `SendMessage` to the side session
+with `notify_when_idle: true` and no message (it costs that session nothing). Address it by the name
+`ListAgents` shows, not the `start_session` id: on 12/06/2026 the id was refused for this, and the
+name was accepted and its notice arrived. One notice comes when the session next ends a turn with nothing queued, or exits; on it,
+read the session's state as step 4 does, and subscribe again if it is still working. The notice
+reaches you only when both sessions are in the same permission class (both prompting, or both
+not), and the subscription lapses after 12 hours, so the step 4a timer stays the backstop. Not
+supported (an older Claude Code, a session not on this machine): say so in step 0 and rely on the
+timer.
+
 **Chunks per session, from measurement.** For a row worked in chunks, plan how many chunks one
 session takes from the measured cost of the row's last chunk (its carry-forward file, step 8): one
 chunk per brief unless that cost, times the chunks planned, fits below a side session's hand-off
@@ -580,7 +593,10 @@ morning file's "Stalled or failed" section in away mode.
 
 **The timer.** While any side session is running, keep one wake-up pending: a background command
 the harness re-invokes you from when it exits (for example, a background shell command that waits
-`check_interval_minutes`, default 30, and exits). Each time it fires, run the checks below in one
+`check_interval_minutes`, default 30, and exits). Start it with the shell tool's own tracked
+background mode (`run_in_background`), never with a shell `&` inside a foreground call: only a
+tracked command wakes you when it ends (run 6, W-5: two waits started with `&` never reported).
+Each time it fires, run the checks below in one
 command, `python3 -I "<skill dir>/scripts/timer_check.py" --fired` with the run-state file, the
 config and the same `--session`, `--card` and `--row` arguments its parts take (`--fired` because the
 timer that woke you has ended by design; without it, its pid reads as lost) (it runs the run-state, file,
@@ -644,7 +660,8 @@ what it interrupted (the timer, which side sessions' runs). This wake is not yet
 **File watch, at each firing.** Run
 `python3 -I "<skill dir>/scripts/measure_ready.py" overlap --config <config>` with one
 `--row <short name> <worktree> <its files, from the run-state file>` per running side session, one
-`--stack A,B` per stacked pair, and `--ignore` for files the config's `worktree_setup` adds. An
+`--stack A,B` per stacked pair, and `--ignore` for files the config's `worktree_setup` adds
+(untracked files under `.claude/` are left out without it, and counted on an INFO line). An
 owned or ignored entry ending in `/` covers its whole folder (`Sources/Module/`, `.claude/`). It
 reads `git status` only and never writes a worktree or its index. Act on what it reports:
 - FAIL `outside`: a row changed a file it was not given. Ask it by id, in one line, which file and
@@ -729,7 +746,10 @@ measured claim holds. Exit 1: something failed. Exit 3: nothing could be measure
 the note by hand. Items 4 (whose process it is) and 6
 (claims about code) stay yours. A SKIP means the note gave nothing to measure: measure that item by
 hand. A note with no "Worktree fingerprint:" line fails, not skips (release review finding 13,
-12/03/2026): send it back for the line. Before recording anything, each of these must hold:
+12/03/2026): send it back for the line. A WARN `tests` line (a test definition removed or a skip
+marker added since the note's Base) is not a failure, since some skips are deliberate: ask the side
+session why, by id, and record its answer with the row; a reason that does not hold is a mismatch.
+Before recording anything, each of these must hold:
 
 1. **Hashes:** `shasum -a 256` every file the note lists; each must equal the note's value.
 2. **Fingerprint:** recompute it with the config's `review.fingerprint_command`; it must equal the
@@ -821,6 +841,13 @@ their own words naming the row, the phase or chunk range, and the paths. `refere
 says what makes one valid, the conditions measured before each landing it covers, how each is
 relayed and reported, and what ends it: read it in full before the first landing a recorded one
 would cover. Without one, every landing is asked.
+
+**A trial merge before every landing.** Before asking for a landing, and again just before relaying
+one (asked or standing), fetch, then run `python3 -I "<skill dir>/scripts/measure_ready.py"
+trial-merge <worktree> --ref <remote>/<main_branch>`. It merges the row's work onto the remote's
+main in a temporary index and writes nothing. A conflict (exit 1): relay nothing, and take the row
+to the mode's decision place with the files it names. *Why:* a landing whose merge conflicts stops
+partway, with conflict markers in the project's main checkout (12/06/2026, from ravenseat).
 
 A reviewer send is a decision of its own. List it with its recomputed fingerprint, in landing order.
 
@@ -916,7 +943,17 @@ or coordinator, takes a **baseline**: its first `get_usage` context reading afte
 brief (or, for a coordinator, its first message and run-state file) tells it to read first, and
 before its first action that changes anything (an edit, a build, a ledger write, a message to another
 session). A side session records it in its READY note; a coordinator in its run-state file. A session
-that recorded none counts from 0 and says so; never estimate one. Then:
+that recorded none counts from 0 and says so; never estimate one.
+
+**What the baseline is made of.** With the baseline, record one line of the `get_usage` categories
+that make it up, largest first ("startup: memory files 68,936; MCP tools 26,788; system tools
+15,907; system prompt 11,587; skills 9,927; messages 30,072"): a coordinator in its run-state file
+and in step 0's message, a side session in its READY note's Context line. When everything except
+messages is most of the baseline, step 0 says so in one line and names the lever: every side
+session pays this startup again, and only the user's setup shrinks it (smaller memory and CLAUDE.md
+files, fewer MCP servers or skills). Caching is the platform's; no rule here relies on it. *Why:* a
+user asked why sessions start so heavy (12/04/2026); a takeover measured that day held about 132,000
+tokens of fixed startup in a 170,658 baseline, and nothing showed it. Then:
 
 | Role | Hands off at a round or item boundary past | Hands off mid-row past (absolute) |
 |---|---|---|
@@ -930,6 +967,13 @@ coordinator keys never fall back to the side-session keys. A config that still h
 `successor_at_context_tokens` (deprecated 11/25/2026) has its value read as
 `successor_after_takeover_tokens`; step 0 says so. carry-on's script computes the point
 (`--takeover-baseline`, `--context`, `--coordinator`).
+
+**The break-even line, advice only.** The same report says after how many replies a fresh session
+would pay back its takeover, and with `--replies-left <N>` what starting fresh would save or cost.
+Quote it on the "Before a coordinator hand-off" card, and when deciding whether a side session's
+next round goes to it or to a successor (its `N` from the side session's own estimate). Say its
+limits with it: context growth is left out, and cached re-reads may count for less against usage
+limits, which is not measured. It never moves the hand-off points above; they decide.
 
 **When a side session needs a successor.** Check at each round boundary, before sending the session
 its next round or follow-up (step 4). Read the baseline and context figures in its latest READY note
@@ -955,7 +999,9 @@ as it grows. *Why a baseline:* a fresh session's takeover alone can use most of 
 below the window, not at the 97% `get_usage` reports (finding 23). So from `checkpoint_from_tokens`
 every session keeps its state on disk before each step: a side session its checkpoint file (brief),
 the coordinator its run-state file (below). A compaction then loses at most the step in progress, and
-the compacted session hands off as above. Evidence: `references/history.md`.
+the compacted session hands off as above. Evidence: `references/history.md`. The optional hook
+`hooks/compaction_state.py` (README, Install) shapes the summary and puts the file back into context
+when the compaction ends; without it, read the file first after any compaction.
 
 If the note has no context figure (the tool was missing or unavailable), send the follow-up to the
 same session and say so in one line; never guess a figure. Report each successor in one line with

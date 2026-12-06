@@ -5,7 +5,7 @@
                      (--find TEXT --replace TEXT | --patch FILE)
                      [--build SHELL_CMD] [--trial SHELL_CMD] --check SHELL_CMD
                      [--expect-minutes E] [--trial-minutes T] [--build-minutes B]
-                     [--slot-config CFG | --lock-dir DIR] [--label TEXT]
+                     [--slot-config CFG | --lock-dir DIR] [--label TEXT] [--kind K]
   break_check.py status --attempts FILE [--id ID]
 
 A break-the-fix check breaks a fix on purpose, runs the test that should catch it, and puts the fix
@@ -250,6 +250,8 @@ def slot_cmd(a, label, minutes, shell_cmd, expect=True):
         argv += ["--config", a.slot_config]
     if a.lock_dir:
         argv += ["--lock-dir", a.lock_dir]
+    if a.kind:
+        argv += ["--kind", a.kind]
     if minutes:
         argv += ["--expect-minutes" if expect else "--max-minutes", f"{minutes:g}"]
     return argv + ["--", "/bin/sh", "-c", shell_cmd]
@@ -406,6 +408,7 @@ def main():
     r.add_argument("--slot-config", help="the orchestrator config, passed to build_slot.py --config")
     r.add_argument("--lock-dir", help="passed to build_slot.py --lock-dir")
     r.add_argument("--label", default="")
+    r.add_argument("--kind", help="passed to build_slot.py --kind for every step")
     s = sub.add_parser("status")
     s.add_argument("--attempts", required=True)
     s.add_argument("--id")

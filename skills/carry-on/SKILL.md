@@ -80,6 +80,15 @@ is on. Whenever carry-on runs, and whenever a session asks whether it should han
 (step 1) and say in one line where the session stands: baseline, work since baseline, total, and the
 point it hands off at.
 
+**The break-even line is advice only.** With a baseline and a context reading, the report also says
+when a fresh session would pay back its takeover: each reply re-reads the whole context, so a reply
+here costs about the context and one in a fresh session about its takeover, which the report takes
+from this session's own baseline. With `--replies-left <N>` (your estimate of the replies the work
+still needs) it says what starting fresh would save or cost. Quote it when the user asks whether to
+hand off, and say its two limits: it leaves out context growth, and cached re-reads may count for
+less against usage limits, which is not measured and would move the point later. It never moves the
+hand-off points; they decide.
+
 **Past the item-boundary point,** hand off at the next item boundary, when the current item is
 finished or carried, never mid-item: step 0 still decides.
 

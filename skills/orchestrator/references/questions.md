@@ -105,7 +105,7 @@ offers to turn Orchestrator off:
 |---|---|---|
 | All approved work finished, nothing running | "All the work you approved is finished, and nothing is running. Turn Orchestrator off for now? Your progress is saved; re-enter /orchestrator to pick it back up." | Turn it off · Keep it on |
 | Before the next side session on the same task | "<Part N of the task, in plain words> is done. It used about <measured> tokens of your Claude usage, and <the next part> will likely use about the same. What next?" | Start <the next part> · Pause this task, keep Orchestrator on · Turn Orchestrator off |
-| Before a coordinator hand-off | "This coordinator is full. Handing off costs about <measured> tokens to take over. Hand off and continue, or turn Orchestrator off here?" | Hand off · Turn Orchestrator off |
+| Before a coordinator hand-off | "This coordinator is full. Handing off costs about <measured> tokens to take over. <carry-on's break-even line, when it has one, with its limits.> Hand off and continue, or turn Orchestrator off here?" | Hand off · Turn Orchestrator off |
 | Before you leave | "Leave it on while you're away, or turn it off now? If on: turn it off by <time> or after <N> more side sessions (only ones you start from cards while away, or standbys sent `go:`), whichever comes first?" | Leave it on (with the limit) · Turn it off now |
 | Before you leave, a standby successor (config `standby_successor`) | "<session> will likely finish <chunk> while you're away. Start its successor now so it waits and goes on by itself, or leave the next start for your click?" | Start a standby now · Leave it for my click |
 | After a landing | Only when nothing else is queued: the first row's card | |

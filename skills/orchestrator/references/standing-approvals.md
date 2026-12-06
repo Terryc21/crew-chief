@@ -15,7 +15,8 @@ matching; the worktree changes only inside the named paths; tests passed on ever
 platform on the final bytes; negative controls ran, with each miss explained; no changed assertion
 in an existing test; no stored-model, schema or project-file change; no open decision in the note
 marked as the user's; a routed row's round, if it has one, accepted; the base re-measured on the
-remote, and the push a fast-forward. Then relay the landing quoting the approval word for word and
+remote, the push a fast-forward, and `measure_ready.py trial-merge` onto the remote's main clean
+(SKILL.md step 7). Then relay the landing quoting the approval word for word and
 listing the checks it passed, and report each landing with its commit and checks (present mode: a
 line in the reply; away mode: the morning file). Any failed check, or anything outside the named
 row, phase or paths: ask, exactly as without it. One word from the user ends it; a new phase ends

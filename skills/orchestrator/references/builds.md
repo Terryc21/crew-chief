@@ -12,6 +12,11 @@ Read when a side session reports a slot exit (75, 76, 77) or the user asks how b
   wrapper was killed still holds its slot until the build itself ends. Side sessions start the
   slot command in the background (it can outlast a foreground command's time limit) and pass
   `--config`, so the gate needs no quoting; a broken gate exits 77 at once.
+- **Kinds.** Each run names its kind (`--kind macos-test`, `ios-build`; the brief asks for it), and
+  at most one run of a kind holds a slot at once, however many slots there are. With more than one
+  slot, two test runs on one platform would otherwise run together (run 6, W-3). A waiting run of a
+  busy kind keeps its place in the line and says which run holds the kind; `status` shows each
+  slot's kind. A run with no kind is never held back by one.
 - **An enforced gate.** With `builds.gate_command` set, the slot script runs it after taking a slot
   and frees the slot and waits until it passes, so no build starts on a machine under memory
   pressure, with a busy CPU, a nearly full disk, or a build already running outside the slots (the
