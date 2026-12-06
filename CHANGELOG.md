@@ -34,8 +34,9 @@ Built in a copy of `c09c0a2` on 12/06/2026. Not yet through a real run.
   it tells the summary what to keep and puts the run-state or checkpoint file back into context when
   a compaction ends. It acts only in a session that wrote the file (a Write or Edit tool call, or a
   Bash write: `>`, `>>`, `tee`, `cp` or `mv` into it) and owns it, so a session watching someone
-  else's run gets nothing; the restored text is marked as a record, not instructions (security
-  review, 12/06/2026). Idea from ravenseat.
+  else's run gets nothing; the restored text is marked as a record, not instructions, between
+  markers carrying a random value per call, and any marker-shaped line in the file is quoted, so
+  the file cannot close the block early (two security reviews, 12/06/2026). Idea from ravenseat.
 - A break-even line on hand-off decisions, advice only (the user's request, 12/06/2026): carry-on's
   report says after how many replies a fresh session pays back its takeover, and with
   `--replies-left` what starting fresh would save or cost. Step 8 and the coordinator hand-off card
