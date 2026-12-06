@@ -64,7 +64,10 @@ this session and every side session; the brief copies it verbatim, and only it:
 - archive a session the user has not named for archiving (recommend it in step 8), or one whose work
   is not saved outside its worktree;
 - delete or discard a worktree, branch, stash or file this session did not create, unless the user
-  names it.
+  names it;
+- run a command that another session's permission check refused, on that session's behalf, even one
+  the user approved: the user gets the exact command and runs it themselves (`references/questions.md`,
+  "A refused command").
 
 Coordinator only (side sessions do these as their work, or decide within their brief):
 - build, test or edit product code (side sessions do that);
@@ -105,7 +108,12 @@ never above the home folder. The config decides which commands run and which rul
 side session, so step 0 shows the user where it was found and what it will run.
 `references/config.md` gives every field: the step that uses it, whether it is required, and what
 happens when it is null or missing. `config.example.json` beside this file is a filled-in example.
-If no config exists, say so and offer to write one from the example; never guess paths. A missing
+If no config exists, say so and offer to write one from the example; never guess paths. When
+writing one, or when a config lacks `morning_file` or `standing_permissions_source`, offer to add
+both with defaults in the notes folder (`<notes>/{session}-morning-decisions-{date}.md` and
+`<notes>/standing-permissions.md`), so away mode is available from the first run. The
+standing-permissions file starts with a heading and no permissions: only the user's own words go
+in it, recorded as they give them (`references/standing-approvals.md`). A missing
 required field stops the run at setup; a missing optional one turns off what config.md says, named
 in step 0. Read and follow the config's `project_rules`, and pass them to every side session.
 
@@ -450,7 +458,11 @@ Before choosing anything, measure (never cite from memory or an earlier note):
 For each candidate row:
 1. **Check that no one else owns it.** No live session's title, worktree branch or note names it; the
    ledger row has no other owner; the review log has no live entry for it; the notes folder has no
-   READY note for it. If any holds, skip the row and say which session owns it.
+   READY note for it. If any holds, skip the row and say which session owns it. **Check it is not
+   already done**, by measuring, not from a note or a continuation written earlier: `git log` from the
+   commit the notes name to the remote's main, searched for the row's id, and `list_sessions` for a
+   live session holding it. The same two checks come before recommending any work in a repo, even
+   outside a run ("what is next?").
 2. **List the files it will touch** (from the row, its design, or a read-only look at the code).
 3. **One writer per file set.** Two rows that touch the same files never run at once: run them one
    after the other, or as a stack where each builds on the previous one's patch, with the landing
@@ -771,7 +783,8 @@ Before recording anything, each of these must hold:
    be waiting in the line.
 5. **Times:** take any time you record from the file's stamp (`stat`), not from the note's text.
 6. **Claims about code:** before you state a gate, flag value or behavior, read the code that sets
-   it. Never state one from memory or from another note.
+   it. Never state one from memory, from another note, or from a side session's message; this binds
+   what you tell the user as much as what you record.
 
 Any mismatch: record nothing for that row, send the side session the mismatch, and wait for its
 corrected note, at most `max_corrected_notes` times (step 4a).

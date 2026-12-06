@@ -12,7 +12,11 @@ session to answer anything.
 1. **Side sessions do not ask the user.** In present mode a side session sends the coordinator its
    question (`SendMessage`) with its options and its recommendation, and waits. The coordinator asks it
    here, with the side session's options as the card's options and its recommendation first, then relays
-   the answer to that session with the user's exact words. Every relayed card also ends with one more
+   the answer to that session with the user's exact words, quoting the card's question and saying the
+   answer covers only that question. Before relaying an answer that reads as a go (commit, push, land,
+   send), read the side session's last events (`list_events`) for an open question about the same
+   change; if one is open, the relay says this answer does not settle it, and that question gets its
+   own card. Every relayed card also ends with one more
    option, "Discuss in <session>", for when the user wants the side session's full context first.
    Choosing it opens that session beside this one when this session started it (`open_session_in`,
    split view); otherwise the card's follow-up names it and marks it unread (`set_unread`). Tell the
@@ -31,6 +35,12 @@ session to answer anything.
    unread in the sidebar (`set_unread`). "Later" keeps the item in the block.
 
 A session link anywhere else in a reply is a reference only, never a call to act.
+
+**A refused command.** When a session's permission check refuses a command, even one the user
+approved, that session stops the step and sends the coordinator the exact command and the refusal.
+The coordinator asks the user on a card that shows the command in full, for the user to run
+themselves or leave. Neither the coordinator nor any other session runs it on the refused session's
+behalf: that would route around the check.
 
 **Check the sessions, not the plan.** Before each report, read the last few events (`list_events`) of
 every side session with unsent or unlanded work. A question one of them asked the user directly goes in
