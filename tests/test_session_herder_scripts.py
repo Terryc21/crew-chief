@@ -2817,8 +2817,38 @@ class RenameCompatibilityTests(unittest.TestCase):
         self.put(open_folder, ".session-herder.json").chmod(0o644)
         skipped = []
         fc.find(str(open_folder), home=str(self.home), skipped=skipped)
-        self.assertEqual(skipped[0][1], "in a folder anyone can write to")
+        self.assertTrue(skipped[0][1].startswith("in a folder that is not only yours"), skipped)
         open_folder.chmod(0o755)
+
+    def test_a_link_or_a_shared_claude_folder_is_refused(self):
+        # Security review 12/06/2026 (second): symlinks, and folders others can write between the
+        # config and the project, would let the file be swapped after the check.
+        sys.path.insert(0, str(SCRIPTS))
+        import importlib
+        fc = importlib.import_module("find_config")
+        real = self.put(self.home, "elsewhere.json")
+        (self.project / ".claude").mkdir()
+        os.symlink(real, self.project / ".claude" / "session-herder.json")
+        skipped = []
+        self.assertEqual(fc.find(str(self.project), home=str(self.home), skipped=skipped), (None, False))
+        self.assertEqual(skipped[0][1], "a symbolic link")
+        (self.project / ".claude" / "session-herder.json").unlink()
+        self.put(self.project, ".claude/session-herder.json")
+        (self.project / ".claude").chmod(0o775)
+        skipped = []
+        self.assertEqual(fc.find(str(self.project), home=str(self.home), skipped=skipped), (None, False))
+        self.assertIn("not only yours", skipped[0][1])
+        (self.project / ".claude").chmod(0o755)
+
+    def test_a_forged_worktree_file_cannot_widen_the_walk(self):
+        outside = Path(self.tmp.name).resolve() / "shared"
+        repo = outside / "repo"
+        (repo / ".git").mkdir(parents=True)
+        self.put(outside, ".session-herder.json")  # above the repository: must stay unread
+        wt = repo / "sub"
+        wt.mkdir()
+        (wt / ".git").write_text("gitdir: /nonexistent/.git/worktrees/x\n")  # names a main checkout elsewhere
+        self.assertEqual(self.find(wt), (None, False))
 
     def test_slots_keep_the_old_lock_folder(self):
         sys.path.insert(0, str(SCRIPTS))

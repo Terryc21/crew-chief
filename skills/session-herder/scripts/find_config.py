@@ -7,9 +7,10 @@ checks the start folder alone when there is no repository, so a file planted hig
 drive's root, /tmp) is never read. In each folder it tries, in order: .claude/session-herder.json,
 .session-herder.json, and the names used before the 1.0.2 rename, .claude/orchestrator.json and
 .orchestrator.json. The nearest folder holding one wins, so a project keeps working under its old
-config name. The config decides commands the coordinator runs, so a file is used only when the
-current user owns it, no one else can write it, and it is not in a folder others can write to;
-a file skipped for that is named on its own line.
+config name. The config decides commands the coordinator runs, so a file is used only when it is not a link, the
+current user owns it, and neither it nor any folder from it up to the project is writable by anyone
+else; that leaves only the user able to change or swap it between this check and its reading. A
+file skipped for that is named on its own line.
 
 Exit 0: found (first line is the absolute path). Exit 1: none found. Exit 2: bad arguments.
 """
@@ -20,6 +21,10 @@ import sys
 
 NAMES = (".claude/session-herder.json", ".session-herder.json")
 OLD_NAMES = (".claude/orchestrator.json", ".orchestrator.json")
+
+
+def within(path, top):
+    return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
 
 
 def git_root(folder):
@@ -34,7 +39,9 @@ def git_root(folder):
                     gitdir = f.read().strip().removeprefix("gitdir:").strip()
                 gitdir = os.path.realpath(os.path.join(folder, gitdir))
                 if os.path.basename(os.path.dirname(gitdir)) == "worktrees":
-                    return os.path.dirname(os.path.dirname(os.path.dirname(gitdir)))
+                    main = os.path.dirname(os.path.dirname(os.path.dirname(gitdir)))
+                    if within(folder, main):  # only a main checkout that contains this worktree
+                        return main
             except OSError:
                 pass
             return folder
@@ -46,16 +53,27 @@ def git_root(folder):
         folder = parent
 
 
-def unsafe(path):
-    """Why this file may not be trusted as a config, or None."""
+def unsafe(path, project):
+    """Why this file may not be trusted as a config, or None. The file and every folder from it up to
+    the project folder must be the user's own and writable by no one else, so only the user can
+    change or swap the file between this check and its reading; a symbolic link is refused."""
+    others = stat.S_IWGRP | stat.S_IWOTH
     try:
-        st = os.stat(path)
+        st = os.lstat(path)
+        if stat.S_ISLNK(st.st_mode):
+            return "a symbolic link"
         if st.st_uid != os.getuid():
             return "owned by another user"
-        if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        if st.st_mode & others:
             return "writable by others"
-        if os.stat(os.path.dirname(path)).st_mode & stat.S_IWOTH:
-            return "in a folder anyone can write to"
+        folder = os.path.dirname(path)
+        while True:
+            fs = os.lstat(folder)
+            if stat.S_ISLNK(fs.st_mode) or fs.st_uid != os.getuid() or fs.st_mode & others:
+                return f"in a folder that is not only yours ({folder})"
+            if folder == project:
+                break
+            folder = os.path.dirname(folder)
     except OSError as e:
         return f"unreadable ({e.strerror})"
     return None
@@ -71,13 +89,13 @@ def find(start, home=None, skipped=None):
         for name in NAMES + OLD_NAMES:
             path = os.path.join(folder, name)
             if os.path.isfile(path):
-                why = unsafe(path)
+                why = unsafe(path, folder)
                 if why is None:
                     return path, name in OLD_NAMES
                 if skipped is not None:
                     skipped.append((path, why))
         parent = os.path.dirname(folder)
-        if folder == stop or parent == folder:
+        if folder == stop or parent == folder or not within(parent, stop):
             return None, False
         folder = parent
 
