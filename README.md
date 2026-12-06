@@ -1,6 +1,6 @@
 # Crew Chief
 
-![Last commit](https://img.shields.io/github/last-commit/Terryc21/session-herder) ![Stars](https://img.shields.io/github/stars/Terryc21/session-herder?style=flat) ![Issues](https://img.shields.io/github/issues/Terryc21/session-herder) ![License](https://img.shields.io/github/license/Terryc21/session-herder) ![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-blueviolet)
+![Last commit](https://img.shields.io/github/last-commit/Terryc21/crew-chief) ![Stars](https://img.shields.io/github/stars/Terryc21/crew-chief?style=flat) ![Issues](https://img.shields.io/github/issues/Terryc21/crew-chief) ![License](https://img.shields.io/github/license/Terryc21/crew-chief) ![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-blueviolet)
 
 **Five Claude Code sessions are working for you at once. Which one is waiting on you right now?**
 
@@ -119,14 +119,14 @@ session tools), Python 3.9 or later, and git. The build gate reads memory pressu
 other systems that reading is reported as unmeasured and never blocks a build.
 
 ```bash
-git clone https://github.com/Terryc21/session-herder.git
-ln -s "$PWD/session-herder/skills/crew-chief" ~/.claude/skills/crew-chief
-ln -s "$PWD/session-herder/skills/carry-on" ~/.claude/skills/carry-on
+git clone https://github.com/Terryc21/crew-chief.git
+ln -s "$PWD/crew-chief/skills/crew-chief" ~/.claude/skills/crew-chief
+ln -s "$PWD/crew-chief/skills/carry-on" ~/.claude/skills/carry-on
 ```
 
 On Windows a standard shell has no `ln -s`. Link each folder with `mklink /D` (from an administrator
 Command Prompt, or with Developer Mode on), for example
-`mklink /D "%USERPROFILE%\.claude\skills\crew-chief" "%CD%\session-herder\skills\crew-chief"`,
+`mklink /D "%USERPROFILE%\.claude\skills\crew-chief" "%CD%\crew-chief\skills\crew-chief"`,
 or copy the two folders into `%USERPROFILE%\.claude\skills\` (and copy them again after each
 update). Crew Chief has only been run on a Mac; it has not been tried on Windows.
 
@@ -264,7 +264,7 @@ copy. To change carry-on, edit it in its own repository and bring the change her
 - **It is built around a ledger and one build machine.** It works best with ledger rows to pick from
   and a single machine running the builds.
 
-**What would help most:** [open an issue](https://github.com/Terryc21/session-herder/issues) describing
+**What would help most:** [open an issue](https://github.com/Terryc21/crew-chief/issues) describing
 a run where the coordinator recorded something it should have caught, or asked you something it
 already knew.
 
