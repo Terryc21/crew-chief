@@ -4,9 +4,9 @@
 Walks up from --start (default: the working directory). Inside the home folder it stops at home;
 outside it, it stops at the start folder's git root (the nearest folder above holding .git), or
 checks the start folder alone when there is no repository, so a file planted higher up (a shared
-drive's root, /tmp) is never read. In each folder it tries, in order: .claude/session-herder.json,
-.session-herder.json, and the names used before the 1.0.2 rename, .claude/orchestrator.json and
-.orchestrator.json. The nearest folder holding one wins, so a project keeps working under its old
+drive's root, /tmp) is never read. In each folder it tries, in order: .claude/crew-chief.json,
+.crew-chief.json, then the earlier names: .claude/session-herder.json and .session-herder.json (used
+briefly on 12/06/2026), then .claude/orchestrator.json and .orchestrator.json (until 1.0.1). The nearest folder holding one wins, so a project keeps working under its old
 config name. The config decides commands the coordinator runs, so a file is used only when it is not a link, the
 current user owns it, and neither it nor any folder from it up to the project is writable by anyone
 else; that leaves only the user able to change or swap it between this check and its reading. A
@@ -19,8 +19,9 @@ import os
 import stat
 import sys
 
-NAMES = (".claude/session-herder.json", ".session-herder.json")
-OLD_NAMES = (".claude/orchestrator.json", ".orchestrator.json")
+NAMES = (".claude/crew-chief.json", ".crew-chief.json")
+OLD_NAMES = (".claude/session-herder.json", ".session-herder.json",
+             ".claude/orchestrator.json", ".orchestrator.json")
 
 
 def within(path, top):
@@ -113,7 +114,7 @@ def main(argv=None):
         return 1
     print(path)
     if old:
-        print(f"note: found under the name used before 1.0.2; {NAMES[0]} is the current name")
+        print(f"note: found under an earlier name; {NAMES[0]} is the current name")
     return 0
 
 

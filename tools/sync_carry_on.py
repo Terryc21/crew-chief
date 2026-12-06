@@ -2,7 +2,7 @@
 """Copy the carry-on skill into this repository from the carry-on repository, at a named commit.
 
 carry-on is edited only in its own repository (https://github.com/Terryc21/carry-on). This bundle
-holds a copy, so Session Herder and the carry-on it depends on install together. The copy is
+holds a copy, so Crew Chief and the carry-on it depends on install together. The copy is
 recorded in `carry-on.lock.json` (source commit and a content hash), and `--check` fails if the copy
 here no longer matches that hash, which is how an edit made in this repository by mistake is caught.
 

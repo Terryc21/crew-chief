@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the Session Herder skill's scripts (build_slot, measure_ready, machine_gate) and its hook.
+"""Tests for the Crew Chief skill's scripts (build_slot, measure_ready, machine_gate) and its hook.
 
 Run from the repository root:
   python3 -m unittest discover -s tests -v
@@ -23,12 +23,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "skills" / "session-herder" / "scripts"
+SCRIPTS = ROOT / "skills" / "crew-chief" / "scripts"
 SLOT = SCRIPTS / "build_slot.py"
 MEASURE = SCRIPTS / "measure_ready.py"
 GATE = SCRIPTS / "machine_gate.py"
 SKILL_DIR = SCRIPTS.parent
-HOOK = SKILL_DIR / "hooks" / "suggest_session_herder.py"
+HOOK = SKILL_DIR / "hooks" / "suggest_crew_chief.py"
 COMPACT_HOOK = SKILL_DIR / "hooks" / "compaction_state.py"
 PY = sys.executable
 
@@ -896,7 +896,7 @@ class OverlapTests(unittest.TestCase):
         a, b = self.repo("a"), self.repo("b")
         (a / "s.txt").write_text("x\n")
         (b / "s.txt").write_text("y\n")
-        cfg = self.dir / "session-herder.json"
+        cfg = self.dir / "crew-chief.json"
         cfg.write_text(json.dumps({"single_writer_files": ["s.txt"]}))
         r = self.overlap("--row", "5a", str(a), "a.txt", "--row", "5b", str(b), "b.txt",
                          "--config", str(cfg))
@@ -1256,24 +1256,24 @@ class GateTests(unittest.TestCase):
 
 class HookTests(unittest.TestCase):
     def hook(self, prompt, skill_dir=SKILL_DIR):
-        env = dict(os.environ, SESSION_HERDER_SKILL_DIR=str(skill_dir))
+        env = dict(os.environ, CREW_CHIEF_SKILL_DIR=str(skill_dir))
         return subprocess.run([PY, "-I", str(HOOK)], input=json.dumps({"prompt": prompt}),
                               env=env, capture_output=True, text=True, timeout=30)
 
     def test_the_marker_the_hook_needs_is_in_skill_md(self):
         sys.path.insert(0, str(HOOK.parent))
         import importlib
-        hook = importlib.import_module("suggest_session_herder")
+        hook = importlib.import_module("suggest_crew_chief")
         self.assertIn(hook.MARKER, (SKILL_DIR / "SKILL.md").read_text())
 
     def test_matching_prompt_adds_the_note(self):
         r = self.hook("please work through these rows overnight")
         self.assertEqual(r.returncode, 0)
         out = json.loads(r.stdout)
-        self.assertIn("/session-herder", out["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("/crew-chief", out["hookSpecificOutput"]["additionalContext"])
 
     def test_silent_cases(self):
-        for prompt in ("/session-herder start", "Row A1 ... write <notes>/5x-READY-A1.md overnight",
+        for prompt in ("/crew-chief start", "Row A1 ... write <notes>/5x-READY-A1.md overnight",
                        "fix the price watch bug", "",
                        "You are Orc 1m, the coordinator replacing Orc 1l. Resume from "
                        "/notes/orc-1l-RUN-STATE.md: re-point the workers overnight."):
@@ -1282,39 +1282,39 @@ class HookTests(unittest.TestCase):
 
     def test_a_mention_of_the_skill_or_an_overnight_build_is_silent(self):
         # Both fired by accident on 11/26/2026, in a session working on the skill itself.
-        for prompt in ("Is the Session Herder skill ready for public release?",
+        for prompt in ("Is the Crew Chief skill ready for public release?",
                        "/skill-reviewer review scoped to orchestrator",
                        "run the archive build overnight"):
             r = self.hook(prompt)
             self.assertEqual(r.stdout.strip(), "", prompt)
 
     def test_asking_for_coordination_still_adds_the_note(self):
-        for prompt in ("use Session Herder on the release blockers",
+        for prompt in ("use Crew Chief on the release blockers",
                        "orchestrate these fixes for me",
                        "clear the backlog overnight",
                        "overnight, work the open rows"):
             r = self.hook(prompt)
-            self.assertIn("/session-herder", r.stdout, prompt)
+            self.assertIn("/crew-chief", r.stdout, prompt)
 
     def test_run_state_skip_is_for_the_file_name_only(self):
         # Talking about run state in general still gets the note; only a named run-state file skips it.
         r = self.hook("coordinate these rows overnight and keep a run-state file")
-        self.assertIn("/session-herder", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("/crew-chief", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
     def test_skill_md_states_the_resume_exception_and_keeps_the_flag(self):
         text = (SKILL_DIR / "SKILL.md").read_text()
         self.assertIn("disable-model-invocation: true", text)
         self.assertIn("One exception: a coordinator taking over a run it was handed", text)
-        self.assertIn("Resuming from files (no typed /session-herder)", text)
+        self.assertIn("Resuming from files (no typed /crew-chief)", text)
 
     def test_silent_when_the_skill_is_not_this_one(self):
         with tempfile.TemporaryDirectory() as d:
-            Path(d, "SKILL.md").write_text("name: session-herder\n")
+            Path(d, "SKILL.md").write_text("name: crew-chief\n")
             self.assertEqual(self.hook("overnight please", d).stdout.strip(), "")
             self.assertEqual(self.hook("overnight please", Path(d) / "missing").stdout.strip(), "")
 
     def test_bad_input_never_blocks(self):
-        env = dict(os.environ, SESSION_HERDER_SKILL_DIR=str(SKILL_DIR))
+        env = dict(os.environ, CREW_CHIEF_SKILL_DIR=str(SKILL_DIR))
         r = subprocess.run([PY, "-I", str(HOOK)], input="not json", env=env,
                            capture_output=True, text=True, timeout=30)
         self.assertEqual((r.returncode, r.stdout), (0, ""))
@@ -1463,7 +1463,7 @@ class Revisit1130TextTests(unittest.TestCase):
         self.assertIn("| `limits.max_successors_without_landing` | number | optional | 3 |", self.config)
 
     def test_30_step_0_names_the_mode_and_the_switch(self):
-        # Since 12/01/2026 (R3-3) Session Herder is already on, so the plain words switch the mode.
+        # Since 12/01/2026 (R3-3) Crew Chief is already on, so the plain words switch the mode.
         self.assertIn("say: I'm leaving for <time>", self.skill)
 
     def test_31_restart_wake_and_morning_line(self):
@@ -1607,11 +1607,11 @@ class Run3TextTests(unittest.TestCase):
         self.assertNotIn("Any message from you switches it back to present", self.skill)
 
     def test_r3_3_no_step_asks_the_user_to_type_the_command_again(self):
-        # Decision 4 (12/01/2026): no typed command remains after the first /session-herder.
-        for phrase in ("stops for the typed command", "ask the user to type /session-herder",
-                       "Until the user types the command", "type: /session-herder"):
+        # Decision 4 (12/01/2026): no typed command remains after the first /crew-chief.
+        for phrase in ("stops for the typed command", "ask the user to type /crew-chief",
+                       "Until the user types the command", "type: /crew-chief"):
             self.assertNotIn(phrase, self.skill, phrase)
-        self.assertIn("never \"type /session-herder\"", self.skill)
+        self.assertIn("never \"type /crew-chief\"", self.skill)
 
     def test_r3_3_each_former_typed_command_path_is_a_card(self):
         cards = self.section("## Cards that replace the typed command")
@@ -1624,7 +1624,7 @@ class Run3TextTests(unittest.TestCase):
 
     def test_r3_3_status_line_on_every_reply(self):
         status = self.section("## The status line")
-        self.assertIn("Session Herder: on · present ·", status)
+        self.assertIn("Crew Chief: on · present ·", status)
         self.assertIn("Every reply starts with the status line", self.skill)
         self.assertIn("First line: the status line", self.skill)
         self.assertIn("Its first line is the status line", self.skill)
@@ -1640,10 +1640,10 @@ class Run3TextTests(unittest.TestCase):
             card = row.split("|")[2] + row.split("|")[3]
             self.assertIsNone(re.search(r"\brun\b", card, re.IGNORECASE), row)
             self.assertIsNone(re.search(r"\bC\d+\b", card), row)
-        for words in ("Turn Session Herder off", "re-enter /session-herder to pick it back up",
-                      "Pause this task, keep Session Herder on"):
+        for words in ("Turn Crew Chief off", "re-enter /crew-chief to pick it back up",
+                      "Pause this task, keep Crew Chief on"):
             self.assertIn(words, ramps, words)
-        self.assertIn("re-enter /session-herder to pick it back up", self.skill)
+        self.assertIn("re-enter /crew-chief to pick it back up", self.skill)
 
     def test_r3_3_off_ramps_once_per_kind_measured_and_never_their_own_card(self):
         ramps = " ".join(self.section("## Off-ramps").split())
@@ -1654,10 +1654,10 @@ class Run3TextTests(unittest.TestCase):
 
     def test_r3_3_away_budget_turns_it_off_with_a_morning_line(self):
         self.assertIn("**The away budget**", self.skill)
-        self.assertIn("reaching it turns Session Herder off (step 8)", self.skill)
-        self.assertIn("Session Herder turned itself off at", self.morning)
+        self.assertIn("reaching it turns Crew Chief off (step 8)", self.skill)
+        self.assertIn("Crew Chief turned itself off at", self.morning)
         self.assertIn("away budget's default", self.config)
-        self.assertIn("**Turning Session Herder off.**", self.skill)
+        self.assertIn("**Turning Crew Chief off.**", self.skill)
 
     def test_r3_1_bundle_change_under_a_running_side_session(self):
         self.assertIn("**The skill changes under a running side session**", self.skill)
@@ -1763,7 +1763,7 @@ class TimerCheckScriptTests(unittest.TestCase):
         self.pid.write_text(str(os.getpid()))
         self.run_state = self.dir / "orc-RUN-STATE.md"
         self.run_state.write_text("State: on\n- 10g id-aaa running\n- card task_1\n")
-        self.config = self.dir / "session-herder.json"
+        self.config = self.dir / "crew-chief.json"
         self.config.write_text(json.dumps({"builds": {"lock_dir": str(self.dir / "locks")},
                                            "limits": {"max_booted_simulators": 2}}))
         self.machine = self.dir / "machine.json"
@@ -2074,7 +2074,7 @@ class TimerOverrunTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name).resolve()
         self.locks = self.dir / "locks"
-        self.config = self.dir / "session-herder.json"
+        self.config = self.dir / "crew-chief.json"
         self.config.write_text(json.dumps({"builds": {"lock_dir": str(self.locks)}}))
         self.pid = self.dir / "timer.pid"
         self.pid.write_text(str(os.getpid()))
@@ -2606,7 +2606,7 @@ class CompactionHookTests(unittest.TestCase):
         self.wrote(rs, "Bash")
         r = self.hook("PreCompact")
         self.assertEqual(r.returncode, 0)
-        self.assertIn("coordinates a Session Herder run", r.stdout)
+        self.assertIn("coordinates a Crew Chief run", r.stdout)
         self.assertIn(str(rs), r.stdout)
         r = self.hook("SessionStart", "compact")
         ctx = json.loads(r.stdout)["hookSpecificOutput"]
@@ -2696,8 +2696,8 @@ class CompactionHookTests(unittest.TestCase):
 
 
 class RenameCompatibilityTests(unittest.TestCase):
-    """The 1.0.2 rename from orchestrator to session-herder: configs, the hook and the slots keep
-    working under the old names."""
+    """The 1.0.2 rename from orchestrator (and the brief session-herder name) to crew-chief: configs,
+    the hook and the slots keep working under the earlier names."""
     FIND = SCRIPTS / "find_config.py"
 
     def setUp(self):
@@ -2721,12 +2721,13 @@ class RenameCompatibilityTests(unittest.TestCase):
         return importlib.import_module("find_config").find(str(start), home=str(self.home))
 
     def test_the_new_name_is_found(self):
-        path = self.put(self.project, ".claude/session-herder.json")
+        path = self.put(self.project, ".claude/crew-chief.json")
         self.assertEqual(self.find(self.project / "src"), (str(path), False))
 
     def test_the_old_name_is_a_fallback(self):
-        # An existing project's .claude/orchestrator.json must keep working after the rename.
-        for name in (".claude/orchestrator.json", ".orchestrator.json"):
+        # An existing project's .claude/orchestrator.json (or session-herder.json) must keep working.
+        for name in (".claude/session-herder.json", ".session-herder.json",
+                     ".claude/orchestrator.json", ".orchestrator.json"):
             with self.subTest(name=name):
                 path = self.put(self.project, name)
                 self.assertEqual(self.find(self.project / "src"), (str(path), True))
@@ -2734,17 +2735,17 @@ class RenameCompatibilityTests(unittest.TestCase):
 
     def test_the_new_name_wins_in_the_same_folder(self):
         self.put(self.project, ".claude/orchestrator.json")
-        new = self.put(self.project, ".session-herder.json")
+        new = self.put(self.project, ".crew-chief.json")
         self.assertEqual(self.find(self.project), (str(new), False))
 
     def test_the_nearest_folder_wins_and_the_walk_stops_at_home(self):
         old = self.put(self.project, ".claude/orchestrator.json")
-        self.put(self.home / "code", ".claude/session-herder.json")
+        self.put(self.home / "code", ".claude/crew-chief.json")
         self.assertEqual(self.find(self.project / "src")[0], str(old))
         old.unlink()
-        self.put(self.home.parent, ".claude/session-herder.json")  # above home: never read
-        self.assertEqual(self.find(self.project / "src")[0], str(self.home / "code" / ".claude/session-herder.json"))
-        (self.home / "code" / ".claude/session-herder.json").unlink()
+        self.put(self.home.parent, ".claude/crew-chief.json")  # above home: never read
+        self.assertEqual(self.find(self.project / "src")[0], str(self.home / "code" / ".claude/crew-chief.json"))
+        (self.home / "code" / ".claude/crew-chief.json").unlink()
         self.assertEqual(self.find(self.project / "src"), (None, False))
 
     def test_the_cli_names_an_old_config(self):
@@ -2752,7 +2753,7 @@ class RenameCompatibilityTests(unittest.TestCase):
         r = subprocess.run([PY, "-I", str(self.FIND), "--start", str(self.project)], capture_output=True,
                            text=True, timeout=30, env=dict(os.environ, HOME=str(self.home)))
         self.assertEqual(r.returncode, 0)
-        self.assertIn("used before 1.0.2", r.stdout)
+        self.assertIn("found under an earlier name", r.stdout)
         r = subprocess.run([PY, "-I", str(self.FIND), "--start", str(self.tmp.name)], capture_output=True,
                            text=True, timeout=30, env=dict(os.environ, HOME=str(self.home)))
         self.assertEqual(r.returncode, 1)
@@ -2765,21 +2766,35 @@ class RenameCompatibilityTests(unittest.TestCase):
 
     def test_the_hook_reads_the_old_variable_and_the_old_folder(self):
         prompt = "work through these rows overnight"
-        self.assertIn("/session-herder", self.hook(prompt, {"ORCHESTRATOR_SKILL_DIR": str(SKILL_DIR)}).stdout)
+        self.assertIn("/crew-chief", self.hook(prompt, {"ORCHESTRATOR_SKILL_DIR": str(SKILL_DIR)}).stdout)
         self.assertEqual(self.hook(prompt, {}).stdout.strip(), "")  # nothing installed under HOME
         (self.home / ".claude" / "skills").mkdir(parents=True)
         os.symlink(SKILL_DIR, self.home / ".claude" / "skills" / "orchestrator")
-        self.assertIn("/session-herder", self.hook(prompt, {}).stdout)
+        self.assertIn("/crew-chief", self.hook(prompt, {}).stdout)
+
+    def test_the_hook_reads_the_session_herder_variable_and_folder(self):
+        prompt = "work through these rows overnight"
+        self.assertIn("/crew-chief", self.hook(prompt, {"SESSION_HERDER_SKILL_DIR": str(SKILL_DIR)}).stdout)
+        (self.home / ".claude" / "skills").mkdir(parents=True)
+        os.symlink(SKILL_DIR, self.home / ".claude" / "skills" / "session-herder")
+        self.assertIn("/crew-chief", self.hook(prompt, {}).stdout)
+
+    def test_session_herder_config_names_come_before_orchestrator(self):
+        self.put(self.project, ".claude/orchestrator.json")
+        herder = self.put(self.project, ".claude/session-herder.json")
+        self.assertEqual(self.find(self.project), (str(herder), True))
 
     def test_the_new_variable_wins(self):
         r = self.hook("work through these rows overnight",
-                      {"SESSION_HERDER_SKILL_DIR": str(self.home / "missing"), "ORCHESTRATOR_SKILL_DIR": str(SKILL_DIR)})
+                      {"CREW_CHIEF_SKILL_DIR": str(self.home / "missing"), "ORCHESTRATOR_SKILL_DIR": str(SKILL_DIR)})
         self.assertEqual(r.stdout.strip(), "")
 
     def test_the_old_command_and_the_new_name_in_prompts(self):
-        env = {"SESSION_HERDER_SKILL_DIR": str(SKILL_DIR)}
-        self.assertEqual(self.hook("/orchestrator work these rows overnight", env).stdout.strip(), "")
-        self.assertIn("/session-herder", self.hook("use the session herder on my blockers", env).stdout)
+        env = {"CREW_CHIEF_SKILL_DIR": str(SKILL_DIR)}
+        for old in ("/orchestrator", "/session-herder"):
+            self.assertEqual(self.hook(f"{old} work these rows overnight", env).stdout.strip(), "", old)
+        self.assertIn("/crew-chief", self.hook("use the session herder on my blockers", env).stdout)
+        self.assertIn("/crew-chief", self.hook("use crew chief on my blockers", env).stdout)
 
     def test_outside_home_the_walk_stops_at_the_git_root(self):
         # Security review 12/06/2026: outside home the walk climbed to /, so a planted file above
@@ -2788,7 +2803,7 @@ class RenameCompatibilityTests(unittest.TestCase):
         repo = outside / "repo"
         (repo / ".git").mkdir(parents=True)
         (repo / "src").mkdir()
-        self.put(outside, ".session-herder.json")  # above the git root: never read
+        self.put(outside, ".crew-chief.json")  # above the git root: never read
         self.assertEqual(self.find(repo / "src"), (None, False))
         mine = self.put(repo, ".claude/orchestrator.json")
         self.assertEqual(self.find(repo / "src"), (str(mine), True))
@@ -2802,7 +2817,7 @@ class RenameCompatibilityTests(unittest.TestCase):
         self.assertEqual(self.find(loose), (None, False))  # no repository: the start folder only
 
     def test_a_config_others_can_write_is_skipped_and_named(self):
-        path = self.put(self.project, ".claude/session-herder.json")
+        path = self.put(self.project, ".claude/crew-chief.json")
         path.chmod(0o664)
         skipped = []
         sys.path.insert(0, str(SCRIPTS))
@@ -2814,7 +2829,7 @@ class RenameCompatibilityTests(unittest.TestCase):
         open_folder = self.project / "shared"
         open_folder.mkdir()
         open_folder.chmod(0o777)
-        self.put(open_folder, ".session-herder.json").chmod(0o644)
+        self.put(open_folder, ".crew-chief.json").chmod(0o644)
         skipped = []
         fc.find(str(open_folder), home=str(self.home), skipped=skipped)
         self.assertTrue(skipped[0][1].startswith("in a folder that is not only yours"), skipped)
@@ -2828,12 +2843,12 @@ class RenameCompatibilityTests(unittest.TestCase):
         fc = importlib.import_module("find_config")
         real = self.put(self.home, "elsewhere.json")
         (self.project / ".claude").mkdir()
-        os.symlink(real, self.project / ".claude" / "session-herder.json")
+        os.symlink(real, self.project / ".claude" / "crew-chief.json")
         skipped = []
         self.assertEqual(fc.find(str(self.project), home=str(self.home), skipped=skipped), (None, False))
         self.assertEqual(skipped[0][1], "a symbolic link")
-        (self.project / ".claude" / "session-herder.json").unlink()
-        self.put(self.project, ".claude/session-herder.json")
+        (self.project / ".claude" / "crew-chief.json").unlink()
+        self.put(self.project, ".claude/crew-chief.json")
         (self.project / ".claude").chmod(0o775)
         skipped = []
         self.assertEqual(fc.find(str(self.project), home=str(self.home), skipped=skipped), (None, False))
@@ -2844,7 +2859,7 @@ class RenameCompatibilityTests(unittest.TestCase):
         outside = Path(self.tmp.name).resolve() / "shared"
         repo = outside / "repo"
         (repo / ".git").mkdir(parents=True)
-        self.put(outside, ".session-herder.json")  # above the repository: must stay unread
+        self.put(outside, ".crew-chief.json")  # above the repository: must stay unread
         wt = repo / "sub"
         wt.mkdir()
         (wt / ".git").write_text("gitdir: /nonexistent/.git/worktrees/x\n")  # names a main checkout elsewhere

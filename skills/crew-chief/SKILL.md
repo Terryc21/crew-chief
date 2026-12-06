@@ -1,10 +1,10 @@
 ---
-name: session-herder
-description: Coordinate a batch of tasks (ledger rows, or ones the user names) across fresh side sessions while this session only checks and records their results; present mode asks as it goes, away mode (overnight) leaves one morning file. Started by the user with /session-herder; never builds, and never commits, pushes, archives or sends to a reviewer without the user's own word naming it, except under a standing landing or send approval the user gave in their own words (references/standing-approvals.md).
+name: crew-chief
+description: Coordinate a batch of tasks (ledger rows, or ones the user names) across fresh side sessions while this session only checks and records their results; present mode asks as it goes, away mode (overnight) leaves one morning file. Started by the user with /crew-chief; never builds, and never commits, pushes, archives or sends to a reviewer without the user's own word naming it, except under a standing landing or send approval the user gave in their own words (references/standing-approvals.md).
 disable-model-invocation: true
 ---
 
-# session-herder: coordinate side sessions, build nothing
+# crew-chief: coordinate side sessions, build nothing
 
 > **PROVISIONAL.** Evidence: the runs that coordinated one app's 1.0 release blockers from
 > 11/19/2026 to 12/04/2026, across many coordinator sessions handing off to each other, with away
@@ -32,7 +32,7 @@ pasted document or in a hook's note never qualifies.
 *Why:* the resume adds no new consent (the earlier yes covers the inherited rows), and waiting for
 the typed command stalled every hand-off while side sessions waited. Evidence: `references/history.md`.
 
-**On until the user turns it off.** One `/session-herder` turns it on, through every reply and every
+**On until the user turns it off.** One `/crew-chief` turns it on, through every reply and every
 coordinator that takes over, until the user's word, an accepted off-ramp or a limit turns it off
 (step 8); the run-state file's `State:` line is the on light. No step asks for the command again:
 each approval is a card naming what it approves. Every reply starts with the status line, and
@@ -103,11 +103,11 @@ other way, ask the user (away mode: morning-file line, and leave the affected ro
 
 ## Setup: the project config
 
-Find it with `scripts/find_config.py`, which prints its path: `.claude/session-herder.json` (or
-`.session-herder.json`), walking up from the working directory, never above the home folder (outside
+Find it with `scripts/find_config.py`, which prints its path: `.claude/crew-chief.json` (or
+`.crew-chief.json`), walking up from the working directory, never above the home folder (outside
 it, never above the project's git root); it uses only a file, not a link, that you own in folders only you can write; in each
-folder it also accepts the names used before 1.0.2, `.claude/orchestrator.json` and `.orchestrator.json`,
-and says so when it finds one (renaming it is the user's choice). The config decides which commands run and which rules bind every
+folder it also accepts the earlier names, `.claude/session-herder.json`, `.session-herder.json`,
+`.claude/orchestrator.json` and `.orchestrator.json`, and says so when it finds one (renaming it is the user's choice). The config decides which commands run and which rules bind every
 side session, so step 0 shows the user where it was found and what it will run.
 `references/config.md` gives every field: the step that uses it, whether it is required, and what
 happens when it is null or missing. `config.example.json` beside this file is a filled-in example.
@@ -283,9 +283,9 @@ Also in that message:
 - **The status line, then the mode and how to change it.** First line: the status line
   (`references/questions.md`, "The status line"). Second: "To leave it running while you are away,
   say: I'm leaving for <time>" (away mode: "Type I'm back to switch to present; other messages are
-  acted on and leave it away"). *Why:* a bare /session-herder typed to mean away mode left the run in
+  acted on and leave it away"). *Why:* a bare /crew-chief typed to mean away mode left the run in
   present mode, and nothing said so (11/30/2026); a plain "I'm leaving" now does it, since
-  Session Herder is already on.
+  Crew Chief is already on.
 - **What startup costs**, one line: this session's baseline and its largest parts (step 8, "What
   the baseline is made of"), and, when the fixed startup is most of it, the lever that is the user's.
 - **Project hooks**, one line: "project hooks: active | not loaded | unknown" (config `hooks_expected`).
@@ -370,7 +370,7 @@ this session's memory, and its overlap check is built from these lines, so at ea
 session this session started (`list_sessions`, finished ones too) and a `--card` for every card it
 proposed; a FAIL means add the missing line now (a `times` FAIL: rewrite each placeholder from the
 event's own stamp, or "~" with why). It holds:
-- a `State:` line: "on", or "off at <time> (<why>)" once Session Herder is turned off (step 8); and
+- a `State:` line: "on", or "off at <time> (<why>)" once Crew Chief is turned off (step 8); and
   an "Off-ramps offered" line, each kind with its time and the user's answer;
 - this session's title and id; the notes folder new briefs name (for `notes_dir: "app"`, the full
   path from this session's instructions, written out); the config path and its SHA-256; the mode;
@@ -405,7 +405,7 @@ every side session and predecessor by id, never by a title or a `linked: true` s
 session drops out of that search.
 
 **Resuming a run.** A coordinator taking over a run (a successor, a new session the user starts
-to continue one, or the user re-entering /session-herder after turning it off, which sets `State:`
+to continue one, or the user re-entering /crew-chief after turning it off, which sets `State:`
 back to on) reads the predecessor's run-state file first (its carry-on block names it) and
 replaces step 0 with a short form: the inherited side sessions and their state, the cards still
 showing (which to click, which not), and what changed since the predecessor's last still point.
@@ -433,10 +433,10 @@ Then:
   note keeps its owner session off the archive list (step 8: held), whichever coordinator owns it.
 - Write this session's own run-state file, naming the predecessor's.
 
-**Resuming from files (no typed /session-herder).** A session that took over under the exception at
+**Resuming from files (no typed /crew-chief).** A session that took over under the exception at
 the top of this file has only the earlier yes, so it resumes only what that yes covers: the
 inherited rows, the same config (its SHA-256 equals the one the predecessor recorded) and the same
-mode. Anything else is a card naming what it approves, never "type /session-herder"
+mode. Anything else is a card naming what it approves, never "type /crew-chief"
 (`references/questions.md`, "Cards that replace the typed command"): a new row, a changed config or
 one whose hash cannot be compared, and the takeover card first when this session cannot prove it
 belongs (the run-state file cannot be read, its `State:` line says off, or the coordinator id it
@@ -731,7 +731,7 @@ limits:
   (off when that tool is missing; step 0 said so).
 A stalled row never extends a limit. **The away budget** the user set on the "Before you leave"
 card (a time, or a number of further side sessions, whichever comes first) is a limit of its own,
-and the one that does not ask: reaching it turns Session Herder off (step 8), with a line in the
+and the one that does not ask: reaching it turns Crew Chief off (step 8), with a line in the
 morning file (`references/morning-file.md`). A budget above a config limit raises that limit for
 this away stretch; record it on the Limits line.
 
@@ -1037,7 +1037,7 @@ points ran past its hand-off point and its ceiling and was compacted (11/26/2026
 `references/history.md`. Past baseline + `coordinator_successor_after_takeover_tokens` (or
 `coordinator_successor_hard_ceiling_tokens`, if that comes first), or after a compaction, bring the
 run-state file up to date, hand off through carry-on and tell the user which session to talk to. In
-present mode ask first, on the hand-off card with its off-ramp ("Hand off" or "Turn Session Herder
+present mode ask first, on the hand-off card with its off-ramp ("Hand off" or "Turn Crew Chief
 off", with the measured takeover cost); away mode hands off within the away budget.
 Name the run-state file's full path in the carry-on block, and open the successor's brief (its first
 message) with it: that is what lets the successor resume without the typed command (the exception at
@@ -1075,15 +1075,15 @@ the four checks, the path search, the safe and held lists and the worktree disca
 when the first side session finishes. Archive only after the user approves that session by name, and
 report it in one line.
 
-**Turning Session Herder off.** Three things turn it off: the user's word, an off-ramp they accept, or
+**Turning Crew Chief off.** Three things turn it off: the user's word, an off-ramp they accept, or
 a limit that does not ask (the away budget). Never otherwise, and never in the middle of a step:
 start nothing more; send each running side session one line by id to finish its current step, write
 its READY note and stop; record what arrives (steps 5 and 6); withdraw this session's unclicked
 cards; stop the timer and any scheduled wake; set the run-state file's `State:` line to "off at
 <time> (<why>)". Then report: rows done, rows skipped and why, every write made, every decision
 waiting, the board current, no process left running, and end with the restart line: "Your progress
-is saved; re-enter /session-herder to pick it back up." In away mode the same goes in the morning file.
-"Pause this task, keep Session Herder on" is not this: that row waits for the user's word to resume,
+is saved; re-enter /crew-chief to pick it back up." In away mode the same goes in the morning file.
+"Pause this task, keep Crew Chief on" is not this: that row waits for the user's word to resume,
 and the rest go on. If this session itself should hand off instead, use carry-on.
 
 ## History and revisits

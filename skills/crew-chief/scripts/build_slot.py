@@ -8,7 +8,7 @@
   build_slot.py status [--config CFG] [--lock-dir DIR] [--json]  (slots, then waiters in turn order)
   build_slot.py waits [--config CFG] [--lock-dir DIR] [--last N]
 
---config reads the Session Herder config's `builds` block (lock_dir, max_concurrent_builds,
+--config reads the Crew Chief config's `builds` block (lock_dir, max_concurrent_builds,
 lock_wait_minutes, gate_command, abort_at_pressure_level, abort_after_seconds,
 abort_grace_seconds); a flag given on the command line wins over the config. Passing --config is
 the way to use a gate command: nothing has to be quoted inline.

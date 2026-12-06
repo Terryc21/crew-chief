@@ -1,13 +1,13 @@
 # The project config
 
-One JSON file per project, `.claude/session-herder.json` (or `.session-herder.json`), found by walking
+One JSON file per project, `.claude/crew-chief.json` (or `.crew-chief.json`), found by walking
 up from the working directory, never above the home folder, and outside it never above the project's
 git root (a worktree's is its main checkout's) (`scripts/find_config.py`). The config decides commands the
 coordinator runs, so it uses only a file that is not a link and that you own, in folders up to the
 project that are yours alone, with no one else able to write any of them; any other is skipped and named. In each folder the
-names used before 1.0.2, `.claude/orchestrator.json` and `.orchestrator.json`, still count, after the new
-ones. The slot lock folder keeps its old default, `~/.claude/orchestrator-locks`, so runs under either
-name share the same slots. `config.example.json` beside SKILL.md is a filled-in example. Keys
+earlier names still count, after the current ones: `.claude/session-herder.json` and `.session-herder.json`
+(used briefly on 12/06/2026), then `.claude/orchestrator.json` and `.orchestrator.json` (until 1.0.1). The slot lock folder keeps its old default, `~/.claude/orchestrator-locks`, so runs under any of
+the names share the same slots. `config.example.json` beside SKILL.md is a filled-in example. Keys
 starting with `_` are comments and are ignored.
 
 **Null or missing.** A field marked *optional* below may be null or left out; the step that uses it
@@ -119,7 +119,7 @@ Use the skill's absolute installed path. A macOS example (memory pressure normal
 disk):
 
 ```json
-"gate_command": "python3 -I \"/path/to/skills/session-herder/scripts/machine_gate.py\" check --max-pressure-level 1 --min-cpu-idle 15 --no-process xcodebuild --disk \"/:15G\" --disk \"/Volumes/Build Disk:90\""
+"gate_command": "python3 -I \"/path/to/skills/crew-chief/scripts/machine_gate.py\" check --max-pressure-level 1 --min-cpu-idle 15 --no-process xcodebuild --disk \"/:15G\" --disk \"/Volumes/Build Disk:90\""
 ```
 
 Side sessions never type this string: they pass `--config` to `build_slot.py`, which reads it.

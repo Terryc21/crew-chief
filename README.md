@@ -1,4 +1,4 @@
-# Session Herder
+# Crew Chief
 
 ![Last commit](https://img.shields.io/github/last-commit/Terryc21/session-herder) ![Stars](https://img.shields.io/github/stars/Terryc21/session-herder?style=flat) ![Issues](https://img.shields.io/github/issues/Terryc21/session-herder) ![License](https://img.shields.io/github/license/Terryc21/session-herder) ![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-blueviolet)
 
@@ -8,7 +8,7 @@ Running several sessions side by side gets a lot done. Keeping track of them is 
 which one is still working, which one finished, which one asked you a question an hour ago, and
 which button you were supposed to click, in which session.
 
-Session Herder turns one Claude Code session into a **coordinator**: a session that writes no code
+Crew Chief turns one Claude Code session into a **coordinator**: a session that writes no code
 itself. It starts the other sessions, keeps a record of each one, checks what each one reports, and
 brings every question, approval and button to you in that one session. You stop hunting through
 the sidebar. It ships with [carry-on](#carry-on-comes-with-it), which hands each session off safely
@@ -17,13 +17,13 @@ before it fills up.
 A run costs the coordinator plus one session per task, so it pays off when tasks can run side by
 side. For a single task, it tells you a plain session would cost less and offers to stop.
 
-*8 min read · [how it works](skills/session-herder/README.md) · [the procedure](skills/session-herder/SKILL.md) · [what changed](CHANGELOG.md)*
+*8 min read · [how it works](skills/crew-chief/README.md) · [the procedure](skills/crew-chief/SKILL.md) · [what changed](CHANGELOG.md)*
 
 ---
 
 ## Words used here
 
-- **Coordinator:** the session you type `/session-herder` in. It manages the others and never edits
+- **Coordinator:** the session you type `/crew-chief` in. It manages the others and never edits
   your code.
 - **Side session:** a fresh session the coordinator starts to do one task.
 - **Worktree:** a separate working copy of your git repository in its own folder. Each side session
@@ -82,11 +82,11 @@ side. For a single task, it tells you a plain session would cost less and offers
 - **Sessions hand off before they fill up.** Each session, the coordinator included, hands off to a
   fresh one through carry-on at a set size. A new coordinator picks up from the run-state file, so
   you don't retype anything. The limits are in
-  [references/config.md](skills/session-herder/references/config.md).
+  [references/config.md](skills/crew-chief/references/config.md).
 - **Every finding is rated.** Each open decision says how likely the problem is (🔴 **Probable** to
   🟢 **Improbable**, or ❔ **uncertain**), whose rating that is, and what it rests on. Only Rare or
   Improbable findings are ever suggested for putting off, and never one that could lose your data.
-- **On until you turn it off.** You type `/session-herder` once; after that, anything new is a yes/no
+- **On until you turn it off.** You type `/crew-chief` once; after that, anything new is a yes/no
   card. At costly moments (a hand-off, leaving it on overnight) the card shows what the run has cost
   so far and offers to turn it off. Before you leave, you set a time or a number of sessions after
   which it turns itself off.
@@ -99,14 +99,14 @@ These rules bind the coordinator and every side session, whatever a side session
 
 - It never commits, pushes or merges, except on your own word for that specific change, or under a
   standing landing approval you gave in your own words naming the row, phase and paths
-  ([references/standing-approvals.md](skills/session-herder/references/standing-approvals.md)). A
+  ([references/standing-approvals.md](skills/crew-chief/references/standing-approvals.md)). A
   general "go ahead" approves nothing.
 - It never changes a release-blocking ledger row's status, except on your word naming the row.
 - It never archives a session you haven't named or clicked, or one whose work isn't saved outside
   its worktree.
 - It never deletes a worktree, branch, stash or file it didn't create.
 - It never tags, deploys, flips a feature flag, or writes secrets.
-- It never starts itself. Only you start a run, by typing `/session-herder`. The one exception is a
+- It never starts itself. Only you start a run, by typing `/crew-chief`. The one exception is a
   coordinator taking over a run you already approved: it picks up from its predecessor's file, and
   asks you with a card if anything new would start.
 
@@ -114,21 +114,21 @@ These rules bind the coordinator and every side session, whatever a side session
 
 ## Install
 
-You need the Claude desktop app (Session Herder starts and messages sessions with the app's
+You need the Claude desktop app (Crew Chief starts and messages sessions with the app's
 session tools), Python 3.9 or later, and git. The build gate reads memory pressure the macOS way; on
 other systems that reading is reported as unmeasured and never blocks a build.
 
 ```bash
 git clone https://github.com/Terryc21/session-herder.git
-ln -s "$PWD/session-herder/skills/session-herder" ~/.claude/skills/session-herder
+ln -s "$PWD/session-herder/skills/crew-chief" ~/.claude/skills/crew-chief
 ln -s "$PWD/session-herder/skills/carry-on" ~/.claude/skills/carry-on
 ```
 
 On Windows a standard shell has no `ln -s`. Link each folder with `mklink /D` (from an administrator
 Command Prompt, or with Developer Mode on), for example
-`mklink /D "%USERPROFILE%\.claude\skills\session-herder" "%CD%\session-herder\skills\session-herder"`,
+`mklink /D "%USERPROFILE%\.claude\skills\crew-chief" "%CD%\session-herder\skills\crew-chief"`,
 or copy the two folders into `%USERPROFILE%\.claude\skills\` (and copy them again after each
-update). Session Herder has only been run on a Mac; it has not been tried on Windows.
+update). Crew Chief has only been run on a Mac; it has not been tried on Windows.
 
 **Let side sessions reach the coordinator.** Side sessions report to the coordinator with messages
 between sessions. With the `crossSessionInbound` setting unset, Claude Code delivers them, except
@@ -142,31 +142,31 @@ setting can only make it stricter.
 Install **either** this repository **or** carry-on on its own, not both: two skills named `carry-on`
 would collide.
 
-**Configure each project.** Session Herder reads `.claude/session-herder.json` in your project. The
+**Configure each project.** Crew Chief reads `.claude/crew-chief.json` in your project. The
 easiest way to make one is to ask Claude Code, in a session in that project:
 
 ```text
-Set up .claude/session-herder.json for this project from
-~/.claude/skills/session-herder/config.example.json, using
-~/.claude/skills/session-herder/references/config.md. I use unforget for my ledgers.
+Set up .claude/crew-chief.json for this project from
+~/.claude/skills/crew-chief/config.example.json, using
+~/.claude/skills/crew-chief/references/config.md. I use unforget for my ledgers.
 ```
 
 Name the companion skills you use, or none. Then check what it wrote: the six fields every project
 needs (`project`, `git_root`, `main_branch`, `remote`, `session_title_pattern`, `notes_dir`), the
 example's sample paths replaced with yours, and a `ledgers` or `review` block only for a skill you
-use. Type `/session-herder`: a missing required field stops it with a line naming the field, and its
+use. Type `/crew-chief`: a missing required field stops it with a line naming the field, and its
 first reply names every step your config leaves out. To do it by hand, copy the example to
-`.claude/session-herder.json` and follow
-[references/config.md](skills/session-herder/references/config.md), which explains every field.
+`.claude/crew-chief.json` and follow
+[references/config.md](skills/crew-chief/references/config.md), which explains every field.
 
 carry-on reads its own config: see [its SKILL.md](skills/carry-on/SKILL.md) ("Setup: the project
 config").
 
-**Optional hook.** A small hook suggests typing `/session-herder` when a prompt describes this kind of
+**Optional hook.** A small hook suggests typing `/crew-chief` when a prompt describes this kind of
 work. Register this command in `~/.claude/settings.json` under `hooks.UserPromptSubmit`:
 
 ```text
-python3 -I "$HOME/.claude/skills/session-herder/hooks/suggest_session_herder.py"
+python3 -I "$HOME/.claude/skills/crew-chief/hooks/suggest_crew_chief.py"
 ```
 
 Use `$HOME`, not `~`: inside double quotes the shell does not expand `~`.
@@ -178,7 +178,7 @@ wrote such a file; every other session gets nothing. Register the same command u
 `hooks.PreCompact` and under `hooks.SessionStart` with the matcher `compact`:
 
 ```text
-python3 -I "$HOME/.claude/skills/session-herder/hooks/compaction_state.py"
+python3 -I "$HOME/.claude/skills/crew-chief/hooks/compaction_state.py"
 ```
 
 Put it in `~/.claude/settings.json`, or in the project's `.claude/settings.json` at the git root: a
@@ -191,33 +191,33 @@ command:
 
 ```bash
 rm ~/.claude/skills/orchestrator
-ln -s "$PWD/skills/session-herder" ~/.claude/skills/session-herder
+ln -s "$PWD/skills/crew-chief" ~/.claude/skills/crew-chief
 ```
 
 Then change any hook commands in `~/.claude/settings.json` from `skills/orchestrator/` to
-`skills/session-herder/` (the suggestion hook's file is now `suggest_session_herder.py`). Your
+`skills/crew-chief/` (the suggestion hook's file is now `suggest_crew_chief.py`). Your
 project's `.claude/orchestrator.json` keeps working, and build slots stay shared with runs under the
-old name; rename the config to `.claude/session-herder.json` when convenient.
+old name; rename the config to `.claude/crew-chief.json` when convenient.
 
-**Then type `/session-herder`** in the session you want as the coordinator, followed by the tasks or
+**Then type `/crew-chief`** in the session you want as the coordinator, followed by the tasks or
 ledger rows you want run.
 
 ---
 
 ## Companion skills
 
-Session Herder and [carry-on](#carry-on-comes-with-it) are the core, and they come together:
-Session Herder runs a batch of tasks across side sessions, and carry-on hands each session off
+Crew Chief and [carry-on](#carry-on-comes-with-it) are the core, and they come together:
+Crew Chief runs a batch of tasks across side sessions, and carry-on hands each session off
 safely. That pair works on its own. The skills below are optional enhancements to it. Each one
 adds something the core otherwise goes without. You connect it with a few lines in your config
-([references/config.md](skills/session-herder/references/config.md)) or through your project's own
+([references/config.md](skills/crew-chief/references/config.md)) or through your project's own
 CLAUDE.md, so leaving one out turns off only what it adds.
 
 **Connected through the config**
 
 | Skill | What it adds | Without it |
 |---|---|---|
-| [unforget](https://github.com/Terryc21/unforget) | **What to run next, and in what order.** unforget turns deferred work into separate, rated rows: findings from audits, things set aside mid-task, and the pending phases and deferred steps of an implementation plan (its import finds them in your plans and notes, and you confirm each one before it is added). Every row carries an urgency, the risk of fixing and of not fixing, the return on the effort, its blast radius, the effort itself, a likelihood, and a release target: this release, the next, or later. Its reports rank the rows with release blockers first, then urgency, then user impact, or cut them to the ten most urgent, the quick wins, or the blockers alone. So the batch you hand Session Herder is the top of a ranked list, not a guess. During the run, each result is recorded on its row after a backup, and unforget's verifier is the release gate the coordinator reads before the run and after each write. Its likelihood words match Session Herder's scale, so a rating reads the same in both. | You choose the tasks and their order yourself, results go in the morning file instead of a ledger, and there is no release gate to read. |
+| [unforget](https://github.com/Terryc21/unforget) | **What to run next, and in what order.** unforget turns deferred work into separate, rated rows: findings from audits, things set aside mid-task, and the pending phases and deferred steps of an implementation plan (its import finds them in your plans and notes, and you confirm each one before it is added). Every row carries an urgency, the risk of fixing and of not fixing, the return on the effort, its blast radius, the effort itself, a likelihood, and a release target: this release, the next, or later. Its reports rank the rows with release blockers first, then urgency, then user impact, or cut them to the ten most urgent, the quick wins, or the blockers alone. So the batch you hand Crew Chief is the top of a ranked list, not a guess. During the run, each result is recorded on its row after a backup, and unforget's verifier is the release gate the coordinator reads before the run and after each write. Its likelihood words match Crew Chief's scale, so a rating reads the same in both. | You choose the tasks and their order yourself, results go in the morning file instead of a ledger, and there is no release gate to read. |
 | A review skill | Rounds for a second reviewer: a fingerprint check on each READY note, a review log, and a send only on your click, or under a standing approval the review skill records from your own words. | No review rounds, no fingerprint check and no sends. |
 
 **Called on by your project's rules**
@@ -236,7 +236,7 @@ changes, bug-echo after significant fixes, and bug-prospector in a side session'
 
 [carry-on](skills/carry-on/) hands a session off safely: it finds everything still open, makes sure
 each item is carried by the plan, a ledger row or a saved copy, and writes the note the next session
-starts from. Session Herder relies on it for every hand-off, so it is bundled here as a pinned
+starts from. Crew Chief relies on it for every hand-off, so it is bundled here as a pinned
 copy. To change carry-on, edit it in its own repository and bring the change here with
 `tools/sync_carry_on.py`.
 
@@ -309,7 +309,7 @@ Other skills from the same author, each in its own repository.
 
 ## Author
 
-Terry Nyberg, [Coffee & Code LLC](https://stuffolio.app/). If Session Herder has caught a bad
+Terry Nyberg, [Coffee & Code LLC](https://stuffolio.app/). If Crew Chief has caught a bad
 report before it reached your ledger, [a coffee](https://buymeacoffee.com/stuffolio) is appreciated.
 Issue reports about what worked or didn't are more useful.
 
@@ -317,7 +317,7 @@ Issue reports about what worked or didn't are more useful.
 
 ## Privacy
 
-Session Herder collects no data. It has no server, accounts, telemetry or analytics, and sends
+Crew Chief collects no data. It has no server, accounts, telemetry or analytics, and sends
 nothing to its author. Everything it reads and writes (your config, ledgers, plan, notes, the
 morning file and run-state file) stays on your own machine. It runs its own scripts, the commands
 your config names, `git ls-remote` against your own remote, and the desktop app's session tools. If

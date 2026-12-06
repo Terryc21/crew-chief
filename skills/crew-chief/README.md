@@ -1,4 +1,4 @@
-# session-herder
+# crew-chief
 
 A Claude Code skill for coordinating a batch of tasks (rows from your ledger, or ones you name) across
 fresh side sessions. The session you run it in becomes the coordinator: it picks or takes the tasks,
@@ -19,8 +19,8 @@ through a shared slot, and keeps every decision in one place.
 
 ## Start it
 
-Type `/session-herder`. The skill sets `disable-model-invocation`, so Claude never starts it on its
-own; `hooks/suggest_session_herder.py` only suggests typing the command when your prompt describes this
+Type `/crew-chief`. The skill sets `disable-model-invocation`, so Claude never starts it on its
+own; `hooks/suggest_crew_chief.py` only suggests typing the command when your prompt describes this
 pattern.
 
 It needs the Claude desktop app's session tools (starting, listing and messaging sessions) and a
@@ -29,7 +29,7 @@ one stops the run or only turns a step off.
 
 ## Configure a project
 
-Each project has a config at `.claude/session-herder.json`. `config.example.json` is a filled-in
+Each project has a config at `.claude/crew-chief.json`. `config.example.json` is a filled-in
 example, and `references/config.md` describes every field: which step uses it, whether it is
 required, and what happens when it is missing. The config names the ledgers, the build gate, the
 build-slot limits, the notes folder, the review skill (if any) and the rules every side session must
@@ -61,9 +61,9 @@ is read as `successor_after_takeover_tokens`, and step 0 says so. SKILL.md step 
   thing you read when you return.
 
 Say "I'm leaving for <time>" to switch to away mode, and "I'm back" to switch back; other messages
-while you are away are acted on and leave it away. Session Herder stays on until you turn it off, an
+while you are away are acted on and leave it away. Crew Chief stays on until you turn it off, an
 off-ramp you accept turns it off, or the limit you set before leaving is reached. Your progress
-is saved; re-enter `/session-herder` to pick it back up.
+is saved; re-enter `/crew-chief` to pick it back up.
 
 ## Working around the app's limits
 
@@ -161,7 +161,7 @@ decision for you, and never ends a process it did not start.
 | `scripts/timer_check.py` | Runs the coordinator's timer checks in one command, including slots held past their estimate |
 | `scripts/break_check.py` | Runs a break-the-fix check the same way every time, with two attempts per check |
 | `scripts/find_config.py` | Finds the project config, under its current name or the one used before 1.0.2 |
-| `hooks/suggest_session_herder.py` | Suggests typing `/session-herder` when a prompt describes this pattern |
+| `hooks/suggest_crew_chief.py` | Suggests typing `/crew-chief` when a prompt describes this pattern |
 | `hooks/compaction_state.py` | Optional: keeps a run's state file through a compaction (README, "Optional compaction hook") |
 
 ## Tests
@@ -169,5 +169,5 @@ decision for you, and never ends a process it did not start.
 The tests live outside this folder, in the repository's `tests` folder. From there:
 
 ```bash
-python3 -m unittest -q test_session_herder_scripts
+python3 -m unittest -q test_crew_chief_scripts
 ```
