@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.2 (unreleased)
+## 1.0.2 (12/07/2026)
 
-Built in a copy of `c09c0a2` on 12/06/2026. Not yet through a real run.
+Released 12/07/2026. Built in a copy of `c09c0a2` on 12/06/2026. No counted test run covers this release: the release gate was waived (the last counted run, run 6, confirmed 1.0.1).
 
 **Renamed: Orchestrator is now Crew Chief.** The name "orchestrator" is already used by another
 Claude Code skill, so the skill is now `crew-chief`: command `/crew-chief`, folder `skills/crew-chief/`,
