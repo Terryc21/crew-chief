@@ -1,5 +1,5 @@
 {
-  "_about": "Values here are examples; where they match a default, references/config.md is where that default is defined. Per-project config for the Crew Chief skill. Save as .claude/crew-chief.json (or .crew-chief.json) at the project root. references/config.md gives every field, the step that uses it, whether it is required, what null means, and the placeholders ({date} {session} {number} {letter} {ledger} {slug} {handoff}). Keys starting with _ are comments.",
+  "_about": "Values here are examples; where they match a default, references/config.md is where that default is defined. Per-project config for the Crew Chief skill. Save as .claude/crew-chief.json (or .crew-chief.json) at the project root. references/config.md gives every field, the step that uses it, whether it is required, what null means, and the placeholders ({date} {session} {number} {letter} {project} {n} {ledger} {slug} {handoff}). Keys starting with _ are comments.",
 
   "project": "MyApp",
   "git_root": "~/code/myapp",
@@ -9,6 +9,7 @@
   "reviewer_names": [],
 
   "session_title_pattern": "MyApp {number}{letter}",
+  "coordinator_title_pattern": "{project} Crew-Chief R{n}",
   "notes_dir": "app",
   "morning_file": "~/notes/myapp/{session}-morning-decisions-{date}.md",
 

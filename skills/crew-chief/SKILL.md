@@ -157,6 +157,7 @@ cannot start side sessions. Some tools may be listed as deferred: load them firs
 | `set_unread`, `open_session_in` | Marking a waiting session in the sidebar; opening one this session started beside this one | Name the session in the card; the user opens it from the sidebar |
 | `get_usage` | Context figures for the successor trigger, the weekly pace check and the plan-usage run limit (steps 4a, 8) | Successor trigger, pace check and plan limit off; say so in step 0 and in each READY note |
 | `ListAgents` | Extra ownership check (step 1) | Rely on `list_sessions` |
+| `set_session_title` (`"self"`) | Giving this session its coordinator title (step 0) | Keep the old title; the run-state file uses the pattern's title; say so in step 0 |
 | `get_session` (`"self"`) | This session's own id and the id of the session that started it (step 0a; the resume exception at the top) | Id from the first side session's `startedBy`; a successor whose predecessor recorded "unknown" asks the takeover card (step 0a) |
 | `discard_kept_worktree` | Removing a kept worktree after the user approved archiving its session (step 8) | Name the worktree and its size in the report; the user removes it |
 | `dismiss_task` | Withdrawing this session's own unclicked cards at its hand-off (step 8) | List each card as "do not click" in the HANDOFF block |
@@ -278,6 +279,16 @@ config itself: the path it was read from, every command it will run (`builds.gat
 needs a readable `standing_permissions_source` and `morning_file`; without either, say so and
 do not start. Wait for a yes before the first `start_session`. In away
 mode this happens before the user leaves; a phrase like "overnight" alone is not a yes.
+
+**Title this session first.** Its title comes from the config's `coordinator_title_pattern`
+(default and numbering: `references/config.md`): one more than the highest number in use, so every
+coordinator, a successor included, takes the next one. A title that already fills the pattern (a
+successor started with it, or the user named it so) stays. Otherwise set it with `set_session_title`
+(`"self"`) and name the old and new titles in step 0's message. If that tool is missing or the app
+declines (it asks before replacing a title the user set, and declines in an unattended session),
+keep the old title, say so, and write the pattern's title in the run-state file anyway. Titles already given, and file names and paths, are never renamed. *Why:* side sessions had
+a title pattern and the coordinator had none, so a project kept its coordinator naming in its own
+memory (12/06/2026, the user's decision: a config key, default `{project} Crew-Chief R{n}`).
 
 Also in that message:
 - **The status line, then the mode and how to change it.** First line: the status line
@@ -409,7 +420,7 @@ to continue one, or the user re-entering /crew-chief after turning it off, which
 back to on) reads the predecessor's run-state file first (its carry-on block names it) and
 replaces step 0 with a short form: the inherited side sessions and their state, the cards still
 showing (which to click, which not), and what changed since the predecessor's last still point.
-Its first line is the status line, its second how to change the mode, and its third the project
+It titles itself as step 0 does ("Title this session first"). Its first line is the status line, its second how to change the mode, and its third the project
 hooks line, as in step 0. The user's earlier yes covers the inherited rows and the unchanged config;
 new rows, a changed config or a change of mode are each asked as a card ("Resuming from files").
 Then:
@@ -1036,7 +1047,10 @@ start it; after a compaction, read the run-state file first. *Why:* a coordinato
 points ran past its hand-off point and its ceiling and was compacted (11/26/2026). Evidence:
 `references/history.md`. Past baseline + `coordinator_successor_after_takeover_tokens` (or
 `coordinator_successor_hard_ceiling_tokens`, if that comes first), or after a compaction, bring the
-run-state file up to date, hand off through carry-on and tell the user which session to talk to. In
+run-state file up to date, hand off through carry-on and tell the user which session to talk to.
+The successor's title is the next coordinator title (`coordinator_title_pattern`, step 0), not the
+side-session name carry-on's step 6 makes from `session_title_pattern`: give it as the
+`start_session` title or on the card, and write it on the carry-on block's `Next session:` line. In
 present mode ask first, on the hand-off card with its off-ramp ("Hand off" or "Turn Crew Chief
 off", with the measured takeover cost); away mode hands off within the away budget.
 Name the run-state file's full path in the carry-on block, and open the successor's brief (its first

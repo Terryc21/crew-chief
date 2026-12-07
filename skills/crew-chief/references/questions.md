@@ -85,7 +85,9 @@ instructions say otherwise):
 Away mode reads "away"; with nothing running, "nothing running · no check scheduled"; after it is
 turned off, the last reply's first line is "Crew Chief: off · <why>". It comes before the
 "Waiting for you in other sessions" block. *Why:* the user should never have to remember rules to
-know whether Crew Chief is on (12/01/2026, the user's decision: every reply).
+know whether Crew Chief is on (12/01/2026, the user's decision: every reply). It names the skill,
+not the session's title (`coordinator_title_pattern`): it says whether Crew Chief is on, and the
+title already shows in the sidebar (12/07/2026, the user's decision).
 
 ## Cards that replace the typed command
 

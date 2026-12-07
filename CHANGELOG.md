@@ -38,6 +38,11 @@ The README's Install section says how to move an existing install.
 - The timer text says to start the wait as a tracked background command, never with `&` (W-5).
 
 **New.**
+- Coordinator titles (the user's decisions, 12/06/2026): a config key `coordinator_title_pattern`,
+  default `"{project} Crew-Chief R{n}"`, titles the coordinating session at step 0 with one more
+  than the highest number in use, so a successor coordinator takes the next number. The skill still
+  calls itself Crew Chief, and the status line still reads `Crew Chief: on`; the pattern decides
+  only titles. Titles already given are not renamed.
 - `measure_ready.py check` warns when the worktree, against the note's Base, removes a test
   definition or adds a skip marker (config `test_patterns`; Swift, Python and JavaScript defaults).
   A WARN, never a FAIL on its own; step 5 asks the side session why and records the answer.

@@ -159,6 +159,10 @@ first reply names every step your config leaves out. To do it by hand, copy the 
 `.claude/crew-chief.json` and follow
 [references/config.md](skills/crew-chief/references/config.md), which explains every field.
 
+Side sessions are titled from `session_title_pattern`. The coordinator titles itself from the optional
+`coordinator_title_pattern`, default `"{project} Crew-Chief R{n}"`: the first is "MyApp Crew-Chief R1",
+and each hand-off takes the next number, R2, R3 and so on.
+
 carry-on reads its own config: see [its SKILL.md](skills/carry-on/SKILL.md) ("Setup: the project
 config").
 

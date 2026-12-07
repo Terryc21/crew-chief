@@ -22,6 +22,8 @@ runs or a path is used:
 | `{date}` | Today, `YYYY-MM-DD` | `morning_file`, `ledgers.backup_pattern` |
 | `{session}` | This (coordinating) session's short name | `morning_file` |
 | `{number}`, `{letter}` | The next session's number and letter | `session_title_pattern` |
+| `{project}` | The config's `project` | `coordinator_title_pattern` |
+| `{n}` | The coordinator's number: one more than the highest in use | `coordinator_title_pattern` |
 | `{ledger}` | The ledger file being backed up or verified | `ledgers.backup_pattern`, `ledgers.verifier` |
 | `{slug}` | A short word naming the change, e.g. the row id | `ledgers.backup_pattern` |
 | `{handoff}` | The handoff path from a READY note | `review.fingerprint_command`, `review.standing_authorize_command`, `review.reply_command` |
@@ -46,6 +48,7 @@ string run by a shell, quoting and all). A default applies when the field is mis
 | `user_name` | string | optional | "you" | morning file, questions | How to address the user | Default |
 | `reviewer_names` | list of strings | optional | [] | step 7 | Names used for reviewer sends | Sends listed without a name |
 | `session_title_pattern` | string | required | none | step 3 | Side-session titles, e.g. `MyApp {number}{letter}`. The next title: read every live and archived title with `list_sessions`, take the highest number and letter, and count up one letter (after z, number plus one and back to a). A side session's short name is its title's filled-in part | Stop |
+| `coordinator_title_pattern` | string | optional | `"{project} Crew-Chief R{n}"` | steps 0, 0a, 8 | The coordinating session's own title; side sessions keep `session_title_pattern`. `{n}` is one more than the highest number in any title that fits the pattern: every live and archived title from `list_sessions`, plus this session's own. Compare numbers, not text (R10 comes after R9); with none in use, 1. Every coordinator takes the next number, so a successor (hand-off) coordinator follows its predecessor: R7, then R8. The skill calls itself Crew Chief; this pattern decides only the titles, so a project spells its role word as it likes. Titles already given, and file names and paths, are never renamed | Default |
 | `notes_dir` | string | required | none | steps 2, 3, 4a, 5 | Where READY notes go: an absolute path, or `"app"` for the shared notes folder the desktop app gives this group of sessions (its path appears in this session's instructions; read it from there, and if it is not given, use an absolute path instead). Either way, the full path goes into the run-state file at step 0a and into every brief, so a successor coordinator never has to work it out | Stop |
 | `morning_file` | string (path) | required in away mode | none | step 7 | The away-mode decision file | Away mode refuses to start |
 | `standing_permissions_source` | string (path) | required in away mode | none | steps 0, 8 | The user's written permission to start the approved rows and successors while away, and any standing landing approval (step 7) with its verbatim words | Away mode refuses to start; in present mode each start or successor is a question |

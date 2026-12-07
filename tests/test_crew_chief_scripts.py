@@ -1696,6 +1696,63 @@ class Run3TextTests(unittest.TestCase):
         self.assertIn("name each one beyond your own", self.brief)
 
 
+class CoordinatorTitleTests(unittest.TestCase):
+    """The user's decisions, 12/06/2026: coordinator sessions title themselves from a config key,
+    default "{project} Crew-Chief R{n}", and a successor takes the next number. The skill keeps
+    calling itself Crew Chief."""
+    DEFAULT = "{project} Crew-Chief R{n}"
+
+    @classmethod
+    def setUpClass(cls):
+        ref = SKILL_DIR / "references"
+        cls.config_raw = (ref / "config.md").read_text()
+        cls.skill = " ".join((SKILL_DIR / "SKILL.md").read_text().split())
+        cls.questions_raw = (ref / "questions.md").read_text()
+        cls.readme = " ".join((SKILL_DIR.parent.parent / "README.md").read_text().split())
+
+    def row(self):
+        return next(line for line in self.config_raw.splitlines()
+                    if line.startswith("| `coordinator_title_pattern` |"))
+
+    def test_config_md_documents_the_key_optional_with_the_default(self):
+        cells = [c.strip() for c in self.row().split("|")]
+        self.assertEqual(cells[3], "optional")
+        self.assertEqual(cells[4], f'`"{self.DEFAULT}"`')
+        self.assertIn("a successor (hand-off) coordinator follows its predecessor", self.row())
+        self.assertIn("R10 comes after R9", self.row())
+
+    def test_config_md_lists_the_placeholders(self):
+        for name in ("{project}", "{n}"):
+            self.assertTrue(any(l.startswith(f"| `{name}` |") and "`coordinator_title_pattern`" in l
+                                for l in self.config_raw.splitlines()), name)
+
+    def test_example_config_matches_the_default(self):
+        example = json.loads((SKILL_DIR / "config.example.json").read_text())
+        self.assertEqual(example["coordinator_title_pattern"], self.DEFAULT)
+        self.assertIn("{project} {n}", example["_about"])
+
+    def test_skill_titles_the_coordinator_and_its_successor(self):
+        self.assertIn("**Title this session first.**", self.skill)
+        self.assertIn("`coordinator_title_pattern`", self.skill)
+        self.assertIn("| `set_session_title` (`\"self\"`) |", self.skill)
+        self.assertIn("It titles itself as step 0 does", self.skill)
+        self.assertIn("The successor's title is the next coordinator title", self.skill)
+        self.assertIn("Titles already given, and file names and paths, are never renamed", self.skill)
+
+    def test_status_line_keeps_the_skill_name_and_says_why(self):
+        # 12/07/2026, the user's decision: "Keep \"Crew Chief: on\"".
+        start = self.questions_raw.index("## The status line")
+        section = self.questions_raw[start:self.questions_raw.find("\n## ", start + 5)]
+        self.assertIn("    Crew Chief: on · present ·", section)
+        self.assertIn('"Crew Chief: off · <why>"', section)
+        self.assertIn("not the session's title (`coordinator_title_pattern`)", section)
+        self.assertNotIn("Crew-Chief R3:", section)
+
+    def test_readme_names_both_title_keys(self):
+        self.assertIn("`coordinator_title_pattern`", self.readme)
+        self.assertIn("`session_title_pattern`", self.readme)
+
+
 class Run3BriefTests(unittest.TestCase):
     """C1 and R3-4's brief lines are required: a brief copied from an older one fails by line."""
     setUp = BriefTests.setUp
