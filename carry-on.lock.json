@@ -1,7 +1,7 @@
 {
   "_about": "carry-on is edited in its own repository; this folder is a copy. Re-sync with tools/sync_carry_on.py, never edit it here.",
   "source": "https://github.com/Terryc21/carry-on",
-  "commit": "2e202c43e5bd07466c13ba496e5c0876e09b8fee",
-  "synced_at": "2026-12-06T08:12:19-07:00",
-  "sha256": "dfd50dada48e9d37dca2f6347bf4cace331b775ff51b87a6c2505987bc462d78"
+  "commit": "6077fb672881495fe63a9c4f18b6daec7560db81",
+  "synced_at": "2026-12-06T19:07:24-07:00",
+  "sha256": "9b57f9c875c9f85157fff27bc251e7b6b90ec305d3239c3fa919310856248365"
 }

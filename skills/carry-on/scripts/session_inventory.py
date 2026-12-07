@@ -74,7 +74,7 @@ DEFAULT_AREA_DEPTH2 = ["Sources", "Tests", "src", "lib", "tests", "app", "packag
 # A session's baseline is its first get_usage reading after it has read what its brief or continuation
 # says to read first. It hands off at an item boundary once its work since then passes the
 # "after takeover" figure, and mid-item past the absolute hard ceiling, whichever comes first. The
-# orchestrator uses the same keys and defaults.
+# Crew Chief coordinator skill (named Orchestrator until 12/06/2026) uses the same keys and defaults.
 DEFAULT_SUCCESSOR_AFTER_TAKEOVER_TOKENS = 250_000
 DEFAULT_SUCCESSOR_HARD_CEILING_TOKENS = 650_000
 DEFAULT_COORDINATOR_AFTER_TAKEOVER_TOKENS = 500_000
@@ -1121,7 +1121,7 @@ def main(argv=None):
                     help="with --takeover-baseline and --context: about how many replies the work left needs; "
                          "the break-even line then says what starting fresh would save or cost")
     ap.add_argument("--coordinator", action="store_true",
-                    help="this session coordinates a run (orchestrator): use the coordinator hand-off keys")
+                    help="this session coordinates a run (Crew Chief): use the coordinator hand-off keys")
     a = ap.parse_args(argv)
     if a.untracked_list and not a.out:
         ap.error("--untracked-list needs --out LIST")
