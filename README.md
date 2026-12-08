@@ -229,7 +229,7 @@ CLAUDE.md, so leaving one out turns off only what it adds.
 | Skill | What it adds | Without it |
 |---|---|---|
 | [bug-echo](https://github.com/Terryc21/bug-echo) | When a fix lands, a scan for the same mistake elsewhere. Side sessions mark a candidate in their READY note, and the coordinator asks you whether to run it, if your project's after-fix rule asks for one. | No sibling scan is offered. |
-| [bug-prospector](https://github.com/Terryc21/bug-prospector) and [time-bomb-radar](https://github.com/Terryc21/radar-suite) | Read-only bug hunts a side session can run before a review round: broken assumptions and boundary cases, and code that fails only on aged data. Name them in a task's brief or your project plan. | Review rounds start without that pass. |
+| [bug-prospector](https://github.com/Terryc21/bug-prospector) and [time-bomb](https://github.com/Terryc21/time-bomb) | Read-only bug hunts a side session can run before a review round: broken assumptions and boundary cases, and code that fails only on aged data. Name them in a task's brief or your project plan. | Review rounds start without that pass. |
 
 The runs behind 1.0 used unforget's ledger and verifier, a review skill for high-consequence
 changes, bug-echo after significant fixes, and bug-prospector in a side session's audit.
@@ -289,9 +289,8 @@ Other skills from the same author, each in its own repository.
   with file and line citations and ranked actions.
 
 **Finding bugs in Swift and SwiftUI apps**
-- [radar-suite](https://github.com/Terryc21/radar-suite): time-bomb-radar, which finds code that
-  breaks only on aged data, and ui-enhancer-radar, a SwiftUI screen review. Its other skills are
-  retired.
+- [time-bomb](https://github.com/Terryc21/time-bomb): finds code that breaks only on aged data.
+- [ui-enhancer](https://github.com/Terryc21/ui-enhancer): a screen-by-screen SwiftUI review.
 - [workflow-audit](https://github.com/Terryc21/workflow-audit): traces SwiftUI user flows for dead
   ends, broken promises and miswired data.
 - [bug-prospector](https://github.com/Terryc21/bug-prospector): looks for the bugs that
