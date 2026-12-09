@@ -149,15 +149,15 @@ decision for you, and never ends a process it did not start.
 | `references/questions.md` | The status line, and how questions reach you as cards |
 | `references/standing-approvals.md` | Standing landing and send approvals: the two exceptions on the Never list |
 | `references/archive.md` | When a side session is finished, and archiving it |
-| `references/builds.md` | Build slots, the machine gate and the memory-pressure abort |
+| `references/builds.md` | Build slots, the machine gate, the memory-pressure abort, and a disk short of space |
 | `references/likelihood.md` | The default likelihood scale, and how a rating is written |
 | `references/history.md` | The evidence behind each rule (not read during a run) |
 | `references/revisit.md` | The checklist to answer after every 2 to 3 runs (not read during a run) |
 | `revisits/` | The dated answers to that checklist |
 | `config.example.json` | A filled-in config |
 | `scripts/build_slot.py` | Runs a build only when a slot is free and the machine gate passes; stops it under critical memory pressure, or at three times its estimate |
-| `scripts/machine_gate.py` | Checks memory pressure, CPU, disk space and competing processes before a build |
-| `scripts/measure_ready.py` | Re-measures what a side session's report claims, fingerprints its worktree, checks running rows' file sets, checks a brief against the template and the project's test rules before it starts, checks a carry-forward file's takeover summary, and finds typed placeholder times in a run-state file |
+| `scripts/machine_gate.py` | Checks memory pressure, CPU, disk space and competing processes before a build; lists freeable space, read-only, when a disk is short |
+| `scripts/measure_ready.py` | Re-measures what a side session's report claims, fingerprints its worktree, checks running rows' file sets, checks a brief against the template and the project's test rules before it starts, checks a carry-forward file's takeover summary, finds typed placeholder times in a run-state file, fails an empty patch, and compares a landing commit with its recorded patch before the push |
 | `scripts/timer_check.py` | Runs the coordinator's timer checks in one command, including slots held past their estimate |
 | `scripts/break_check.py` | Runs a break-the-fix check the same way every time, with two attempts per check |
 | `scripts/find_config.py` | Finds the project config, under its current name or the one used before 1.0.2 |

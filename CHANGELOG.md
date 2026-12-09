@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+Six changes the user decided by card on 12/09/2026, from the friction an insights report traced in
+earlier runs (checked against `64bcc4f`). No counted run covers them yet.
+
+- **A disk short of space gets a freeable list (C1).** `machine_gate.py freeable` lists, read-only,
+  what could be freed, with sizes and the command that would free each: kept worktrees of archived
+  sessions, build and DerivedData folders of landed or archived rows, subfolders of a DerivedData
+  folder, simulators Xcode marks unavailable, and Time Machine local snapshots. It deletes nothing.
+  When the load watch finds a disk short, a standby is held on the disk gate, or a side session's
+  gate fails on a disk, the coordinator asks the user once which to free and gives them the commands
+  for the items they name (`references/builds.md`, "A disk short of space"). One run lost about 3
+  hours to a disk gate while freeable space sat unlisted (E42).
+- **A `preflight` config key (C2).** Checks a side session runs on its own change before its first
+  build or test of round 1, printed word for word as the brief's "Before round 1" step and answered
+  in the READY note's Checks section. `measure_ready.py brief --config` fails a brief that lacks one.
+  Round-one compiles kept failing on errors a read before the first build catches (E51).
+- **Commit, compare, then push (C3).** Every landing relay has the side session commit, run
+  `measure_ready.py commit-check <worktree> --patch <patch>...`, and push only when the commit's
+  tree equals the recorded patches applied on its parent. A difference (a pre-commit hook's edit, for
+  example) holds the push and goes to the user with the extra diff; a standing approval never covers
+  it. The check works in a temporary index and writes nothing.
+- **A chunked row's start offers a standing landing approval (C4).** Pre-filled with the row, the
+  chunk range and the paths, for the user to accept, edit or skip; only the user's own answer is
+  recorded, and every covered landing is still measured, relayed and committed by the side session.
+  The user declined an autonomous lander: commits stay on the user's word.
+- **An empty patch fails the READY check (C5).** `measure_ready.py check` fails a 0-byte patch or one
+  with no `diff --git` section; the brief has the side session paste `git diff --stat` and
+  `git status --short` in the note first, and write the Patch row as "none" rather than an empty
+  file.
+- **Live state before acting on a named session, row or release (C6).** Step 4 reads it
+  (`list_sessions`, the run-state file, git, the remote) and says first if the thing is already
+  done. A request had asked to promote a session already promoted.
+
+The brief template gained three fixed lines (the commit-check push rule, the `git diff --stat` step,
+"never an empty file"); `BRIEF_REQUIRED` carries them, so a brief built before this change fails
+`measure_ready.py brief` and is patched by message as `references/brief.md` describes.
+
 ## 1.0.2 (12/07/2026)
 
 Released 12/07/2026. Built in a copy of `c09c0a2` on 12/06/2026. No counted test run covers this release: the release gate was waived (the last counted run, run 6, confirmed 1.0.1).

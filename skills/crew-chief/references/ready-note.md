@@ -20,7 +20,7 @@ else not done that the reader might assume was.>
 | What | Path | SHA-256 |
 |---|---|---|
 | Handoff / design / draft | `<absolute path>` | `<full hash>` |
-| Patch | `<absolute path>` | `<full hash>` |
+| Patch | `<absolute path>`, or "none: <why>" when `git diff --stat` showed nothing | `<full hash>` |
 | Evidence per-file hash list | `<absolute path>` | `<full hash of the list file>` |
 | Worktree (uncommitted) | `<absolute path>`, branch <name> | see the fingerprint below |
 | Other worktrees I made (rebase, negative-control scratch, a batch row's), one per line, or "none" | `<absolute path>`: <what it was for> | n/a |
@@ -32,6 +32,10 @@ whole line is also accepted.
 
 A per-file hash list has one `<sha256>  <path>` line per file, each path absolute or relative to
 the worktree or to the list's own folder (never to a subfolder: those entries read "missing").
+
+A patch is never empty: it has one `diff --git` section per changed file, and `measure_ready.py
+check` fails a 0-byte patch or one with no such section. Paste `git diff --stat` against the Base and
+`git status --short` in the Checks section before writing the note.
 
 A patch includes new files with `git diff --no-index /dev/null <file>` (exit 1 means it differs,
 not an error), never `git add -N`: that writes the worktree's index, which changes the worktree
@@ -53,6 +57,7 @@ readings before each run, the wait for a build slot before each run (from `build
 any "gate passed without measuring" line (the gate could not take a reading, so it did not check
 it), any build stopped under memory pressure (exit 76) and its rerun,
 and what was left on disk (simulators, build folders) and why.
+If the brief has a "Before round 1" step, one line per item: done, or why it did not apply.
 
 **Context:** baseline <tokens> (your first `get_usage` reading after the brief's opening reads,
 before your first change); startup: <its `get_usage` categories with tokens, largest first>; now <tokens> of <window> (measured just before writing this note), so

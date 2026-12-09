@@ -10,6 +10,8 @@
                            [--config CONFIG]
   measure_ready.py discard-check WORKTREE --ref REF [--base COMMIT] [--patch PATCH ...] [--ignore GLOB]
   measure_ready.py trial-merge WORKTREE --ref REF [--ignore GLOB]
+  measure_ready.py commit-check WORKTREE --patch PATCH [--patch ...] [--base REV] [--commit REV]
+                               [--diff-out FILE]
 
 check reads the note and measures what it claims, printing one line per check:
   PASS / FAIL  a claim measured now (exit 1 if any FAIL; exit 3 if nothing at all passed)
@@ -21,6 +23,9 @@ Checks:
                backticks, or as a "<hash>  <path>" line) is hashed now and compared
   hash list    a hashed file that is itself a per-file list ("<sha256>  <path>" lines) has every
                entry measured too; relative entries resolve against the note's worktree
+  patch        the file on the note's Patch row is not empty and has at least one `diff --git`
+               section (FAIL otherwise; INFO when the row names no file, SKIP when there is no row).
+               12/09/2026: a READY note carried an empty patch
   worktree     the note's "Worktree fingerprint:" line against worktree-hash of the worktree path
                on the note's "Worktree" line; catches any edit made after the note was written.
                FAIL when either line is missing, so a note cannot skip this check by leaving it out
@@ -79,6 +84,8 @@ from an earlier one cannot miss a line the template gained since:
                expression, case ignored) matches the brief, naming the rule it breaks. On
                12/02/2026 five briefs ordered both platforms' full suites per chunk against the
                project's rule of full suites once per round, and nothing checked the wording
+  preflight    with --config: FAIL when the config's `preflight` items are not all in the brief word
+               for word, under its "Before round 1" step (INFO when the config has none)
 Exit 1 on any FAIL. Before 11/27/2026, 11 of 12 successor briefs copied from older briefs lacked the
 READY-by-SendMessage paragraph.
 
@@ -122,6 +129,16 @@ it onto REF there:
   merge        PASS: merges cleanly; FAIL: would conflict, naming each file
 Exit 0 clean, 1 on a conflict, 2 when the merge could not be tried. Nothing in the worktree, its
 index or the repository's objects is written.
+
+commit-check says, at a landing, after the commit and before the push, whether the commit holds
+exactly the recorded patches (SKILL.md step 7, "Commit, compare, then push"; 12/09/2026: a pre-commit
+hook rewrote text outside the approved change, and the push carried it). The patches, applied in
+order on --base (default: the commit's parent) in a temporary index and object folder, make the
+expected tree; the commit's own tree (--commit, default HEAD) is compared with it:
+  tree         PASS: the same tree; FAIL: they differ, naming each file, with the extra diff (expected
+               to committed) printed, capped at 200 lines; --diff-out writes it whole to a file
+Exit 0 the same, 1 when they differ (hold the push), 2 when the comparison could not be made (a patch
+that does not apply on the base, a missing commit): hold the push then too.
 
 Every git call here is read-only: git runs with --no-optional-locks, so even git status does not
 refresh a side session's index.
@@ -179,6 +196,9 @@ BRIEF_REQUIRED = [
     "Run every break-the-fix check (a negative control) with break_check.py",
     "never repair it a third time",
     "Every clock time you write in a note, a checkpoint or a results file comes from `date`",
+    "and push only if it exits 0. On exit 1 or 2 do not push",
+    "run git diff --stat against your base commit",
+    "never an empty file",
 ]
 PLACEHOLDER = re.compile(r"<[^<>\n]{1,80}>")
 # Fields the side session fills, or that stay literal in the batch paragraph's per-row commands.
@@ -186,7 +206,8 @@ SIDE_SESSION_FIELDS = {"<your command>", "<your worktree>", "<row>", "<the new c
                        "<your estimate>", "<the file your command writes>", "<check name>",
                        "<the file to break>", "<exact text>", "<broken text>",
                        "<compile-only command>", "<one test that should catch it>",
-                       "<the run that should catch it>"}
+                       "<the run that should catch it>",
+                       "<each recorded patch, in landing order>"}
 BRIEF_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
                               "references", "brief.md")
 SKILL_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "SKILL.md")
@@ -416,6 +437,36 @@ def check_hash_list(path, worktree):
         detail += ("; no entry was found: write each entry as an absolute path, or relative to "
                    "the note's worktree or to the list's own folder " f"({os.path.dirname(path)})")
     report("FAIL" if changed or missing else "PASS", "hash list", detail)
+
+
+def check_patch(text):
+    """The note's Patch row: an empty file, or one with no `diff --git` section, carries nothing to
+    land (12/09/2026: a READY note recorded an empty patch)."""
+    row = next((line for line in text.splitlines()
+                if line.strip().lstrip("|").strip().lstrip("*").strip().lower().startswith("patch")), None)
+    if row is None:
+        report("SKIP", "patch", "no Patch row in the note")
+        return
+    m = BACKTICK_PATH.search(row)
+    if not m:
+        report("INFO", "patch", f"Patch row names no file: {row.strip()[:120]}")
+        return
+    path = m.group(1)
+    if not os.path.isfile(path):
+        report("FAIL", "patch", f"{path}: missing")
+        return
+    size = os.path.getsize(path)
+    if size == 0:
+        report("FAIL", "patch", f"{path}: empty (0 bytes); write the patch again from the worktree, "
+               "or write the Patch row as none with why")
+        return
+    with open(path, "rb") as f:
+        sections = sum(1 for line in f if line.startswith(b"diff --git "))
+    if not sections:
+        report("FAIL", "patch", f"{path}: {size} bytes but no `diff --git` section, so nothing would "
+               "apply; write it with git diff (new files: git diff --no-index /dev/null <file>)")
+        return
+    report("PASS", "patch", f"{path}: {sections} `diff --git` section(s), {size} bytes")
 
 
 def check_worktree(text):
@@ -736,6 +787,79 @@ def trial_merge(a):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def commit_check(a):
+    """Compare a landing commit's tree with the recorded patches applied on its base, in a
+    temporary index and object folder; the worktree, its index and the repository are never written."""
+    import shutil
+    import tempfile
+    wt = a.worktree
+    if not os.path.isdir(wt):
+        report("FAIL", "tree", f"{wt}: missing")
+        return 2
+    if not a.patch:
+        report("FAIL", "tree", "no --patch given: name the recorded patch(es) from the READY note")
+        return 2
+    try:
+        commit = git(wt, "rev-parse", "--verify", "--quiet", a.commit + "^{commit}").decode().strip()
+        base = git(wt, "rev-parse", "--verify", "--quiet",
+                   (a.base or a.commit + "^") + "^{commit}").decode().strip()
+    except subprocess.CalledProcessError:
+        report("FAIL", "tree", f"{a.commit} or its base {a.base or a.commit + '^'}: not found in {wt}")
+        return 2
+    except OSError as e:
+        report("FAIL", "tree", f"{wt}: {e}")
+        return 2
+    tmp = tempfile.mkdtemp(prefix="commit-check-")
+    try:
+        common = git(wt, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"),
+                   GIT_OBJECT_DIRECTORY=os.path.join(tmp, "objects"),
+                   GIT_ALTERNATE_OBJECT_DIRECTORIES=os.path.join(common, "objects"))
+        os.makedirs(env["GIT_OBJECT_DIRECTORY"])
+
+        def run(*args, check=True):
+            return subprocess.run(["git", "--no-optional-locks", "-C", wt, *args],
+                                  capture_output=True, env=env, check=check)
+
+        run("read-tree", base)
+        for patch in a.patch:
+            path = os.path.abspath(patch)
+            if not os.path.isfile(path) or os.path.getsize(path) == 0:
+                report("FAIL", "tree", f"{path}: missing or empty, so there is nothing to compare with")
+                return 2
+            r = run("apply", "--cached", path, check=False)
+            if r.returncode:
+                report("FAIL", "tree", f"{path} does not apply on {base[:12]}: "
+                       f"{r.stderr.decode(errors='replace').strip()[:160]}")
+                return 2
+        expected = run("write-tree").stdout.decode().strip()
+        committed = git(wt, "rev-parse", commit + "^{tree}").decode().strip()
+        where = f"commit {commit[:12]} against {len(a.patch)} patch(es) on {base[:12]}"
+        if expected == committed:
+            report("PASS", "tree", f"{where}: the commit holds exactly the recorded patches")
+            return 0
+        names = run("diff", "--name-status", expected, committed).stdout.decode("utf-8", "replace")
+        diff = run("diff", expected, committed).stdout.decode("utf-8", "replace")
+        files = [line.replace("\t", " ") for line in names.splitlines() if line.strip()]
+        report("FAIL", "tree", f"{where}: the commit differs from the patches in {len(files)} file(s): "
+               + ", ".join(files) + ". Do not push; send this diff to the coordinator for the user")
+        if a.diff_out:
+            with open(a.diff_out, "w", encoding="utf-8") as f:
+                f.write(diff)
+            print(f"---- full diff (patches to commit) written to {os.path.abspath(a.diff_out)}")
+        lines = diff.splitlines()
+        print("\n".join(lines[:200]))
+        if len(lines) > 200:
+            print(f"---- {len(lines) - 200} more line(s) not shown" + ("" if a.diff_out else "; use --diff-out"))
+        return 1
+    except subprocess.CalledProcessError as e:
+        report("FAIL", "tree", f"cannot build the expected tree: "
+               f"{(e.stderr or b'').decode(errors='replace').strip()[:160]}")
+        return 2
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def squash(text):
     return " ".join(text.split())
 
@@ -792,6 +916,24 @@ def check_test_scope(text, flat, cfg):
         report("PASS", "test scope", f"no wording breaks the {len(rules)} brief rule(s)")
 
 
+def check_preflight(flat, cfg):
+    """The config's preflight items, printed word for word as the brief's "Before round 1" step
+    (12/09/2026: round-one compiles kept failing on what a read before the first build catches)."""
+    items = [i.strip() for i in (cfg.get("preflight") or []) if isinstance(i, str) and i.strip()]
+    if not items:
+        report("INFO", "preflight", "the config has no preflight list: no Before round 1 step to check")
+        return
+    missing = [i for i in items if squash(i) not in flat]
+    if squash("Before round 1") not in flat:
+        missing.insert(0, '"Before round 1" step')
+    if missing:
+        report("FAIL", "preflight", f"{len(missing)} preflight item(s) not in the brief word for word; "
+               "rebuild the brief's Before round 1 step from config preflight: "
+               + " | ".join(m[:80] for m in missing))
+    else:
+        report("PASS", "preflight", f"all {len(items)} preflight item(s) in the brief's Before round 1 step")
+
+
 def brief(a):
     with open(a.brief, encoding="utf-8") as f:
         text = f.read()
@@ -817,7 +959,9 @@ def brief(a):
         else:
             report("PASS", "never", f"all {len(never)} shared Never items match SKILL.md")
     if getattr(a, "config", None):
-        check_test_scope(text, flat, load_config(a.config))
+        cfg = load_config(a.config)
+        check_test_scope(text, flat, cfg)
+        check_preflight(flat, cfg)
     try:
         block = template_block()
         problem = "" if block else "it has no ```text block"
@@ -998,6 +1142,7 @@ def check(a):
         text = f.read()
     cfg = load_config(a.config)
     check_hashes(text)
+    check_patch(text)
     check_worktree(text)
     check_fingerprint(text, cfg, a.no_fingerprint)
     check_likelihood(text, cfg)
@@ -1058,6 +1203,12 @@ def main():
     tm.add_argument("--ref", required=True, help="the remote's main, e.g. origin/main (fetch first)")
     tm.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                     help="leave out matching uncommitted paths, e.g. \"build/\"")
+    cc = sub.add_parser("commit-check")
+    cc.add_argument("worktree")
+    cc.add_argument("--patch", action="append", default=[], help="a recorded patch, in landing order")
+    cc.add_argument("--base", help="the commit the patches apply on (default: the commit's parent)")
+    cc.add_argument("--commit", default="HEAD", help="the landing commit (default HEAD)")
+    cc.add_argument("--diff-out", help="write the whole extra diff to this file")
     rs = sub.add_parser("run-state")
     rs.add_argument("run_state")
     rs.add_argument("--session", action="append", default=[], metavar="ID",
@@ -1069,6 +1220,8 @@ def main():
         return discard_check(a)
     if a.cmd == "trial-merge":
         return trial_merge(a)
+    if a.cmd == "commit-check":
+        return commit_check(a)
     if a.cmd == "run-state":
         return run_state(a)
     if a.cmd == "carry":

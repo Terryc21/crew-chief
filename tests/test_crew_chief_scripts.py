@@ -2926,3 +2926,220 @@ class RenameCompatibilityTests(unittest.TestCase):
         sys.path.insert(0, str(SCRIPTS))
         import importlib
         self.assertEqual(importlib.import_module("build_slot").DEFAULTS["lock_dir"], "~/.claude/orchestrator-locks")
+
+
+class InsightsDecisionsTests(unittest.TestCase):
+    """The user's 12/09/2026 card decisions from the insights report (C1 to C6)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name).resolve()
+        self.wt = self.dir / "wt"
+        self.wt.mkdir()
+        for args in (["init", "-q"], ["config", "user.name", "t"], ["config", "user.email", "t@e"]):
+            subprocess.run(["git", *args], cwd=self.wt, env=GIT_ENV, check=True)
+        (self.wt / "a.txt").write_text("a\n")
+        git_in(self.wt, "add", "a.txt")
+        git_in(self.wt, "commit", "-qm", "base")
+        self.skill = (SKILL_DIR / "SKILL.md").read_text()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def measure(self, *args):
+        return subprocess.run([PY, "-I", str(MEASURE), *args], capture_output=True, text=True, timeout=60)
+
+    # C1: a read-only list of freeable space.
+
+    def freeable(self, *args):
+        r = subprocess.run([PY, "-I", str(GATE), "freeable", "--only-given", *args],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_c1_freeable_lists_sizes_and_deletes_nothing(self):
+        kept = self.dir / "kept"
+        kept.mkdir()
+        (kept / "big").write_bytes(b"x" * 200_000)
+        dd = self.dir / "DerivedData"
+        (dd / "App-abc").mkdir(parents=True)
+        (dd / "App-abc" / "f").write_bytes(b"y" * 50_000)
+        d = self.freeable("--disk", "/", "--worktree", str(kept), "--build-folder", str(self.dir / "gone"),
+                          "--derived-data-root", str(dd))
+        self.assertTrue(d["read_only"])
+        by_kind = {i["kind"]: i for i in d["items"]}
+        self.assertGreaterEqual(by_kind["worktree"]["bytes"], 200_000)
+        self.assertIn("git worktree remove", by_kind["worktree"]["how"])
+        self.assertNotIn("--force", by_kind["worktree"]["how"])
+        self.assertTrue(by_kind["build-folder"]["missing"])
+        self.assertEqual(by_kind["derived-data"]["path"], str(dd / "App-abc"))
+        self.assertEqual(d["items"][0]["kind"], "worktree")  # largest first
+        self.assertIn("/", d["disk_free_gb"])
+        self.assertTrue((kept / "big").exists() and (dd / "App-abc" / "f").exists())
+
+    def test_c1_only_given_skips_simulators_and_snapshots(self):
+        d = self.freeable()
+        self.assertEqual(d["items"], [])
+        self.assertEqual(d["measured_total_bytes"], 0)
+
+    def test_c1_load_watch_and_standby_hold_ask_never_delete(self):
+        self.assertIn("machine_gate.py\n  freeable", self.skill)
+        self.assertIn("Never delete, move or discard anything yourself for it.", self.skill)
+        self.assertIn("A hold on a disk also gets the freeable list at once", self.skill)
+        builds = (SKILL_DIR / "references" / "builds.md").read_text()
+        self.assertIn("**A disk short of space.**", builds)
+        self.assertIn("discard-check", builds)
+
+    # C2: preflight, printed as the brief's Before round 1 step and checked.
+
+    def brief_with(self, text, cfg):
+        b = self.dir / "b.md"
+        b.write_text(text)
+        c = self.dir / "c.json"
+        c.write_text(json.dumps(cfg))
+        return self.measure("brief", str(b), "--config", str(c)).stdout
+
+    def test_c2_a_brief_with_every_preflight_item_passes(self):
+        cfg = {"preflight": ["Check actor isolation.", "Quote every path."]}
+        out = self.brief_with("Before round 1:\nCheck actor\nisolation.\nQuote every path.\n", cfg)
+        self.assertIn("PASS preflight: all 2 preflight item(s)", out)
+
+    def test_c2_a_missing_item_or_step_fails_by_name(self):
+        cfg = {"preflight": ["Check actor isolation.", "Quote every path."]}
+        out = self.brief_with("Before round 1: Check actor isolation.\n", cfg)
+        self.assertIn("FAIL preflight", out)
+        self.assertIn("Quote every path.", out)
+        out = self.brief_with("Check actor isolation. Quote every path.\n", cfg)
+        self.assertIn('"Before round 1" step', out)
+
+    def test_c2_no_preflight_is_info_and_documented(self):
+        out = self.brief_with("x\n", {"project": "x"})
+        self.assertIn("INFO preflight", out)
+        self.assertNotIn("FAIL preflight", out)
+        self.assertIn("| `preflight` | list of strings | optional | [] |",
+                      (SKILL_DIR / "references" / "config.md").read_text())
+        self.assertTrue(json.loads((SKILL_DIR / "config.example.json").read_text())["preflight"])
+        self.assertIn("Before round 1:", (SKILL_DIR / "references" / "brief.md").read_text())
+
+    # C3: commit, compare with the recorded patch, then push.
+
+    def land(self):
+        (self.wt / "a.txt").write_text("b\n")
+        (self.wt / "n.txt").write_text("new\n")
+        patch = self.dir / "row.patch"
+        d1 = subprocess.run(["git", "diff"], cwd=self.wt, capture_output=True, env=GIT_ENV).stdout
+        d2 = subprocess.run(["git", "diff", "--no-index", "/dev/null", "n.txt"], cwd=self.wt,
+                            capture_output=True, env=GIT_ENV).stdout
+        patch.write_bytes(d1 + d2)
+        git_in(self.wt, "add", "-A")
+        git_in(self.wt, "commit", "-qm", "land")
+        return patch
+
+    def test_c3_a_commit_that_matches_its_patch_passes(self):
+        patch = self.land()
+        index = (self.wt / ".git" / "index").read_bytes()
+        r = self.measure("commit-check", str(self.wt), "--patch", str(patch))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("PASS tree", r.stdout)
+        self.assertEqual((self.wt / ".git" / "index").read_bytes(), index)
+
+    def test_c3_a_hook_edit_holds_the_push_and_shows_the_diff(self):
+        patch = self.land()
+        (self.wt / "a.txt").write_text("b\nadded by a hook\n")
+        (self.wt / "other.txt").write_text("rewritten\n")
+        git_in(self.wt, "add", "-A")
+        git_in(self.wt, "commit", "-q", "--amend", "--no-edit")
+        out_file = self.dir / "extra.diff"
+        r = self.measure("commit-check", str(self.wt), "--patch", str(patch), "--diff-out", str(out_file))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("Do not push", r.stdout)
+        self.assertIn("M a.txt", r.stdout)
+        self.assertIn("A other.txt", r.stdout)
+        self.assertIn("+added by a hook", r.stdout)
+        self.assertIn("+rewritten", out_file.read_text())
+
+    def test_c3_a_patch_that_cannot_be_compared_holds_the_push(self):
+        self.land()
+        bad = self.dir / "bad.patch"
+        bad.write_text("diff --git a/zz b/zz\n--- a/zz\n+++ b/zz\n@@ -1 +1 @@\n-x\n+y\n")
+        self.assertEqual(self.measure("commit-check", str(self.wt), "--patch", str(bad)).returncode, 2)
+        empty = self.dir / "empty.patch"
+        empty.write_bytes(b"")
+        self.assertEqual(self.measure("commit-check", str(self.wt), "--patch", str(empty)).returncode, 2)
+        self.assertEqual(self.measure("commit-check", str(self.wt)).returncode, 2)
+
+    def test_c3_step_7_and_the_brief_name_the_check(self):
+        self.assertIn("**Commit, compare, then push.**", self.skill)
+        self.assertIn("a standing\napproval never covers it", self.skill)
+        brief = (SKILL_DIR / "references" / "brief.md").read_text()
+        self.assertIn("commit-check", brief)
+        self.assertIn("Commit, compare, then push",
+                      (SKILL_DIR / "references" / "standing-approvals.md").read_text())
+
+    # C4: a chunked row's start offers a pre-filled standing landing approval.
+
+    def test_c4_the_offer_records_only_the_users_words_and_never_lands(self):
+        sa = (SKILL_DIR / "references" / "standing-approvals.md").read_text()
+        self.assertIn("**Offered when a chunked row starts.**", sa)
+        for phrase in ("**Accept as written**", "**Edit**", "**Skip**",
+                       "never landed by the coordinator", "never \"all\""):
+            self.assertIn(phrase, sa)
+        self.assertIn("**A chunked row's start offers a standing landing approval**", self.skill)
+
+    # C5: an empty patch, or one with no diff --git section, fails the READY check.
+
+    def note_with_patch(self, cell):
+        a = self.wt / "a.txt"
+        a.write_text("changed\n")
+        wt_hash = self.measure("worktree-hash", str(self.wt)).stdout.split()[1]
+        note = self.dir / "note.md"
+        note.write_text(f"# X READY\n| Patch | {cell} | n/a |\n"
+                        f"| Worktree (uncommitted) | `{self.wt}`, branch x | see below |\n"
+                        f"**Worktree fingerprint:** `{wt_hash}`\n")
+        return self.measure("check", str(note))
+
+    def test_c5_a_zero_byte_patch_fails(self):
+        p = self.dir / "p.patch"
+        p.write_bytes(b"")
+        r = self.note_with_patch(f"`{p}`")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL patch", r.stdout)
+        self.assertIn("empty (0 bytes)", r.stdout)
+
+    def test_c5_a_patch_without_a_diff_git_section_fails(self):
+        p = self.dir / "p.patch"
+        p.write_text("no changes\n")
+        r = self.note_with_patch(f"`{p}`")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("no `diff --git` section", r.stdout)
+
+    def test_c5_a_real_patch_passes(self):
+        (self.wt / "a.txt").write_text("changed\n")
+        p = self.dir / "p.patch"
+        p.write_bytes(subprocess.run(["git", "diff"], cwd=self.wt, capture_output=True, env=GIT_ENV).stdout)
+        r = self.note_with_patch(f"`{p}`")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("PASS patch", r.stdout)
+
+    def test_c5_a_none_row_is_info_and_no_row_skips(self):
+        r = self.note_with_patch("none: design row")
+        self.assertIn("INFO patch", r.stdout)
+        self.assertNotIn("FAIL patch", r.stdout)
+
+    def test_c5_a_brief_without_the_diff_stat_lines_fails_by_line(self):
+        m = load_measure()
+        for line in ("run git diff --stat against your base commit", "never an empty file",
+                     "and push only if it exits 0. On exit 1 or 2 do not push"):
+            self.assertIn(line, m.BRIEF_REQUIRED)
+        b = self.dir / "b.md"
+        b.write_text("Nothing here.\n")
+        out = self.measure("brief", str(b)).stdout
+        self.assertIn("run git diff --stat against your base commit", out)
+
+    # C6: read live state before acting on a named session, row or release.
+
+    def test_c6_step_4_reads_live_state_first(self):
+        step4 = self.skill[self.skill.index("### 4. While they run"):self.skill.index("### 4a.")]
+        self.assertIn("**Before acting on a request that names a session, a row or a release, read its live state**",
+                      step4)
+        self.assertIn("already done, say so in your first line", step4)

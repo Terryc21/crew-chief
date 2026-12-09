@@ -16,7 +16,8 @@ platform on the final bytes; negative controls ran, with each miss explained; no
 in an existing test; no stored-model, schema or project-file change; no open decision in the note
 marked as the user's; a routed row's round, if it has one, accepted; the base re-measured on the
 remote, the push a fast-forward, and `measure_ready.py trial-merge` onto the remote's main clean
-(SKILL.md step 7). Then relay the landing quoting the approval word for word and
+(SKILL.md step 7). Then relay the landing quoting the approval word for word, with step 7's
+"Commit, compare, then push" (a commit that differs from the recorded patch is never covered), and
 listing the checks it passed, and report each landing with its commit and checks (present mode: a
 line in the reply; away mode: the morning file). Any failed check, or anything outside the named
 row, phase or paths: ask, exactly as without it. One word from the user ends it; a new phase ends
@@ -24,6 +25,20 @@ it unless the approval named that phase. It never covers tags, deploys, reviewer
 status changes, feature flags or anything on the coordinator-only list. *Why:* in a run on 11/28-29/2026,
 chunks waited about 28 of 69 hours to land, mostly overnight, and a standing approval
 the user picked could not be honored (`references/history.md`).
+
+**Offered when a chunked row starts.** When a row worked in chunks starts, offer, in the question that
+approves its start (step 0, or the start question; where the start is only a card for the user to
+click, in text beside it), a standing landing approval for it, pre-filled: the row, the phase or chunk range (the chunks this run plans, never "all"),
+and the paths (the row's file list from SKILL.md step 2.2), with the default conditions above in one
+line. Three answers: **Accept as written** · **Edit** (the user types their own row, range, paths or
+conditions) · **Skip** (every landing is asked). Accept records the question's full text and the
+option the user chose, word for word; Edit records only what the user typed; neither is ever
+recorded from the offer alone, and a typed answer that does not name all three is not one. The
+offer changes nothing else: each landing it covers is still measured, relayed and committed by the
+side session as above, never landed by the coordinator. Offer it once per row and phase; a declined
+one is not offered again for that phase. *Why:* on 12/09/2026 the user declined an autonomous lander
+(commits happen only on the user's word) and chose this instead, so chunked rows stop waiting for a
+landing click.
 
 **Standing send approval (coordinator only).** A review skill may let the user approve sends ahead
 of time for one item, up to a round they name. Use one only when the config names the review skill's

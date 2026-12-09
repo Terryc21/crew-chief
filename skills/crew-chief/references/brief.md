@@ -121,6 +121,12 @@ READY note you take over from. Then read this brief's Read first list and that n
 message says you are not needed or stood down, stop without reading anything.">
 <Otherwise leave this paragraph out.>
 
+<Only if config preflight is set: "Before round 1: before your first build or test of round 1, check
+your own change against each of these, word for word from the config, and fix what fails before you
+build: <config preflight, one per line>. In your READY note's Checks section, name each one as done
+or say why it did not apply.">
+<Otherwise leave this paragraph out.>
+
 Worktree setup: <config worktree_setup steps, e.g. link an untracked secrets file>.
 
 Builds take turns. Run every build or test command through the build slot, never directly:
@@ -188,6 +194,11 @@ and never repair it a third time. Exit 80 means the file was not restored: stop 
 coordinator at once. If a run was cut off (an app restart), the next run on that file puts the
 original back first and counts the cut-off run as a failed attempt.
 
+If the coordinator relays a landing to you: commit, then run
+  python3 -I "<skill dir>/scripts/measure_ready.py" commit-check "<your worktree>" --patch <each recorded patch, in landing order>
+and push only if it exits 0. On exit 1 or 2 do not push: a hook or something else made the commit
+differ from your patch. Send the coordinator its output, and wait.
+
 If you are told to wait (for your successor, a card or a decision), wait idle: read nothing and
 plan nothing ahead, since every read grows this session while nothing is built.
 
@@ -228,9 +239,12 @@ behavior bug, or found something unexpected about how the code works, fill your 
 recommended mode under the project's after-fix rule. A mechanical change reads "none" with the
 reason. The coordinator asks the user when the fix is final.
 
-When done: leave nothing running (shut down your simulator, end every process you started), then
-write your READY note to <notes folder>/<short name>-READY-<row>.md using the template at
-<path to references/ready-note.md>. As your very last step, after every edit, run
+When done: leave nothing running (shut down your simulator, end every process you started). Before
+writing the note, run git diff --stat against your base commit and git status --short in your
+worktree, and paste both outputs in the note's Checks section; check that your patch file is not
+empty and has a diff --git section for every file they show. Nothing to show means no patch: write
+the Patch row as "none" with why, never an empty file. Then write your READY note to
+<notes folder>/<short name>-READY-<row>.md using the template at <path to references/ready-note.md>. As your very last step, after every edit, run
 python3 -I "<skill dir>/scripts/measure_ready.py" worktree-hash "<your worktree>" and put the hash
 in the note's "Worktree fingerprint" line. Then send your coordinator the note's path in one line
 with SendMessage, by its id. Do not rely on your turn ending to tell it: the app reports that to the

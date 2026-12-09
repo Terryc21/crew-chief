@@ -129,10 +129,11 @@ fresh or resuming, loads none of them up front):
 - `references/questions.md`: the status line, how questions reach the user, the cards that replace
   the typed command, and the off-ramps (before the first reply, a resuming coordinator's included)
 - `references/standing-approvals.md`: standing landing and send approvals (step 7, before the first
-  landing or send one would cover)
+  landing or send one would cover, and before a chunked row starts)
 - `references/archive.md`: when a side session is finished, and archiving it (step 8, when the first
   side session finishes)
-- `references/builds.md`: build slots, the gate and the memory-pressure abort (step 3, on a slot exit)
+- `references/builds.md`: build slots, the gate, the memory-pressure abort and a disk short of space
+  (step 3, on a slot exit; step 4a, when a disk is short)
 - `references/likelihood.md`: the default likelihood scale, and how a rating is written (the first
   rating, unless the user's own scale applies)
 - `references/history.md` and `references/revisit.md`: not read during a run ("History and revisits")
@@ -327,7 +328,8 @@ Also in that message:
     blocks the work the standby would start (the machine gate, a disk below its watch line), send
     nothing yet: write `hold: <gate or reason>` and the time on the run-state file's line for the
     standby, re-check the gate at each timer firing, and send `go:` at the first firing it passes.
-    The morning file gets one line with the hold's reason, start and end. A hold never turns into
+    A hold on a disk also gets the freeable list at once (step 4a, "Load watch"). The morning file
+    gets one line with the hold's reason, start and end. A hold never turns into
     `not needed` by itself; only the note's content decides that (R5-4, 12/03/2026: a coordinator held
     a go on the disk gate from 12:55 to 1:56 AM, a sound call the procedure did not name). A standby counts toward
     `max_sessions_per_run` and `max_running_sessions` from its start, takes no build slot until its
@@ -524,6 +526,9 @@ not), and the subscription lapses after 12 hours, so the step 4a timer stays the
 supported (an older Claude Code, a session not on this machine): say so in step 0 and rely on the
 timer.
 
+**A chunked row's start offers a standing landing approval** (step 7), on the same question as its
+start.
+
 **Chunks per session, from measurement.** For a row worked in chunks, plan how many chunks one
 session takes from the measured cost of the row's last chunk (its carry-forward file, step 8): one
 chunk per brief unless that cost, times the chunks planned, fits below a side session's hand-off
@@ -541,7 +546,8 @@ run `python3 -I "<skill dir>/scripts/measure_ready.py" brief <that file> --confi
 start or card. A FAIL means rebuild it from the template; never patch the named lines in. Fill the
 brief's "Test scope" line with config `test_scope` word for word (or, without one, the project's own
 rule, quoted): the check fails a brief that lacks it, or whose wording matches a `brief_rules`
-pattern. *Why the test scope:* on 12/02/2026 five briefs ordered both platforms' full suites per
+pattern. With config `preflight` set, fill the brief's "Before round 1" step with its items word for
+word; the check fails a brief that lacks one. *Why the test scope:* on 12/02/2026 five briefs ordered both platforms' full suites per
 chunk against the project's rule of full suites once per round, and nothing compared the two. *Why:* 11 of 12 briefs in
 the 11/26-27/2026 run were copied from older ones and lacked a line the template had gained.
 
@@ -575,6 +581,10 @@ refuses").
 
 ### 4. While they run
 
+- **Before acting on a request that names a session, a row or a release, read its live state**
+  (`list_sessions`, the run-state file, `git log` on the remote's main, the remote itself), and if
+  it is already done, say so in your first line instead of acting. *Why:* 12/09/2026, a request to
+  promote a session that had already been promoted.
 - Do not poll. Side sessions report when they end a turn. The one exception is the timer in step
   4a, which catches the session that never will.
 - **A routine wake gets one line** (a progress or "still waiting" turn, or a notice that a side
@@ -677,6 +687,10 @@ what it interrupted (the timer, which side sessions' runs). This wake is not yet
 - Memory pressure at `stop_at_pressure_level` (default 4, critical), or a watched disk past the
   limit its gate uses: start no new rows until the next firing finds it clear, and record it with
   the reading.
+- A watched disk short (here, a standby hold on the disk gate, or a side session's "gate not
+  passed" on a disk): at once, list what could be freed, read-only, with `scripts/machine_gate.py
+  freeable` and ask the user once which to free, with sizes (`references/builds.md`, "A disk short of
+  space"). Never delete, move or discard anything yourself for it.
 - More booted simulators than `max_booted_simulators` (default 2): ask the side session that owns
   each extra one (the brief names simulators after sessions) to shut it down, starting with any
   whose READY note is written. A simulator no running side session owns goes to the mode's
@@ -867,7 +881,8 @@ raises it, whichever coordinator is running then.
 their own words naming the row, the phase or chunk range, and the paths. `references/standing-approvals.md`
 says what makes one valid, the conditions measured before each landing it covers, how each is
 relayed and reported, and what ends it: read it in full before the first landing a recorded one
-would cover. Without one, every landing is asked.
+would cover, and before a chunked row starts: its start offers one, pre-filled with the row, the
+chunk range and the paths, for the user to accept, edit or skip. Without one, every landing is asked.
 
 **A trial merge before every landing.** Before asking for a landing, and again just before relaying
 one (asked or standing), fetch, then run `python3 -I "<skill dir>/scripts/measure_ready.py"
@@ -875,6 +890,16 @@ trial-merge <worktree> --ref <remote>/<main_branch>`. It merges the row's work o
 main in a temporary index and writes nothing. A conflict (exit 1): relay nothing, and take the row
 to the mode's decision place with the files it names. *Why:* a landing whose merge conflicts stops
 partway, with conflict markers in the project's main checkout (12/06/2026, from ravenseat).
+
+**Commit, compare, then push.** Every landing relay (asked or standing) tells the side session to
+commit, then run `python3 -I "<skill dir>/scripts/measure_ready.py" commit-check <worktree> --patch
+<each recorded patch, in landing order>` before it pushes, and to push only on exit 0. Exit 1 means a
+pre-commit hook (or anything else) put something in the commit the recorded patch does not have, and
+exit 2 that the comparison could not be made: either way it holds the push and sends you the
+output. Bring the user the extra diff in full, as a card (present) or a morning-file line (away),
+with options to push as committed, drop the extra change and compare again, or hold; a standing
+approval never covers it. *Why:* on 12/09/2026 the insights report found a pre-commit hook had
+rewritten text outside the approved change, and the push carried it.
 
 A reviewer send is a decision of its own. List it with its recomputed fingerprint, in landing order.
 

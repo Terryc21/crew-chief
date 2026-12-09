@@ -42,6 +42,11 @@
     }
   ],
 
+  "preflight": [
+    "Read every new closure and test helper for actor isolation before the first compile.",
+    "Quote every path and array expansion in shell; never rely on word splitting."
+  ],
+
   "builds": {
     "max_parallel_builders": 3,
     "max_concurrent_builds": 1,

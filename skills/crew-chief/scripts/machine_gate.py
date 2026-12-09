@@ -19,6 +19,22 @@ it cannot read.
 report: one JSON object: memory pressure level, CPU idle percent, disk use per path, booted
 simulator count, and counts of a few build processes. For the coordinator's load watch.
 
+  machine_gate.py freeable [--disk PATH]... [--worktree PATH]... [--build-folder PATH]...
+                           [--derived-data-root DIR]... [--only-given]
+
+freeable: one JSON object listing space that could be freed, each item with its size and the
+command a person would run to free it. Read-only: it measures sizes (du) and lists, and never
+deletes, moves or runs any of the commands it prints. For the coordinator's card when a disk is
+short (SKILL.md step 4a, "Load watch"; references/builds.md). Items:
+  worktree      each --worktree (kept worktrees of archived sessions; the coordinator checks each
+                with measure_ready.py discard-check before offering it)
+  build-folder  each --build-folder (DerivedData or build output of landed or archived rows)
+  derived-data  each folder directly inside a --derived-data-root (e.g. Xcode's DerivedData)
+  simulator     simulators Xcode marks unavailable (xcrun simctl), sized from their data folders
+  snapshot      Time Machine local snapshots of "/" (tmutil); their size is not reported by macOS
+--only-given leaves out the simulator and snapshot readings. A path that is missing is listed as
+missing, never an error. Exit 0 always, 2 on a usage error.
+
 Memory pressure is macOS's kernel level (kern.memorystatus_vm_pressure_level): 1 normal,
 2 warning, 4 critical. Never use a free-memory percentage or load average instead: both misread
 macOS (free memory looks fine while the kernel already reports warning; load average counts
@@ -169,6 +185,111 @@ def report(a):
     return 0
 
 
+def size_bytes(path, timeout=300):
+    """Size on disk from du -sk (kilobytes), or None when it cannot be read in time."""
+    s = out(["du", "-sk", path], timeout=timeout)
+    try:
+        return int(s.split()[0]) * 1024
+    except (AttributeError, ValueError, IndexError):
+        return None
+
+
+def human(n):
+    if n is None:
+        return "unmeasured"
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1000.0
+
+
+def quote(path):
+    return "'" + path.replace("'", "'\\''") + "'"
+
+
+def path_item(kind, path, how):
+    path = os.path.abspath(os.path.expanduser(path))
+    if not os.path.exists(path):
+        return {"kind": kind, "path": path, "missing": True, "bytes": 0, "size": "missing", "how": None}
+    n = size_bytes(path)
+    return {"kind": kind, "path": path, "missing": False, "bytes": n, "size": human(n), "how": how(path)}
+
+
+def unavailable_simulators():
+    s = out(["xcrun", "simctl", "list", "devices", "unavailable", "-j"], timeout=30)
+    try:
+        devices = json.loads(s)["devices"]
+    except (TypeError, ValueError, KeyError):
+        return None
+    items = []
+    for runtime, group in devices.items():
+        for d in group:
+            data = d.get("dataPath") or ""
+            folder = os.path.dirname(data) if data else None
+            n = size_bytes(folder) if folder and os.path.isdir(folder) else None
+            items.append({"kind": "simulator", "name": d.get("name"), "udid": d.get("udid"),
+                          "runtime": runtime, "path": folder, "bytes": n, "size": human(n),
+                          "how": "xcrun simctl delete unavailable"})
+    return items
+
+
+def local_snapshots():
+    s = out(["tmutil", "listlocalsnapshots", "/"], timeout=30)
+    if s is None:
+        return None
+    items = []
+    for name in re.findall(r"com\.apple\.TimeMachine\.(\S+?)\.local", s):
+        items.append({"kind": "snapshot", "name": name, "bytes": None,
+                      "size": "not reported by macOS (purgeable)",
+                      "how": f"tmutil deletelocalsnapshots {name}"})
+    return items
+
+
+def freeable(a):
+    items = []
+    for wt in a.worktree:
+        items.append(path_item("worktree", wt, lambda p: "discard_kept_worktree after the user approves "
+                               f"archiving its session, or: git worktree remove {quote(p)}"))
+    for bf in a.build_folder:
+        items.append(path_item("build-folder", bf, lambda p: f"rm -rf {quote(p)}"))
+    for root in a.derived_data_root:
+        root = os.path.abspath(os.path.expanduser(root))
+        if not os.path.isdir(root):
+            items.append({"kind": "derived-data", "path": root, "missing": True, "bytes": 0,
+                          "size": "missing", "how": None})
+            continue
+        for name in sorted(os.listdir(root)):
+            full = os.path.join(root, name)
+            if os.path.isdir(full) and not os.path.islink(full):
+                items.append(path_item("derived-data", full, lambda p: f"rm -rf {quote(p)}"))
+    unread = []
+    if not a.only_given:
+        sims = unavailable_simulators()
+        if sims is None:
+            unread.append("simulators (xcrun simctl unavailable)")
+        else:
+            items.extend(sims)
+        snaps = local_snapshots()
+        if snaps is None:
+            unread.append("Time Machine local snapshots (tmutil unavailable)")
+        else:
+            items.extend(snaps)
+    items.sort(key=lambda i: -(i.get("bytes") or 0))
+    total = sum(i.get("bytes") or 0 for i in items)
+    print(json.dumps({
+        "read_only": True,
+        "note": "Nothing was deleted. Each 'how' is for the user to run, or to approve by name.",
+        "disk_free_gb": {p: disk_free_gb(p) for p in a.disk},
+        "disk_used_pct": {p: disk_pct(p) for p in a.disk},
+        "items": items,
+        "measured_total_bytes": total,
+        "measured_total": human(total),
+        "unread": unread,
+        "measured_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }, indent=2))
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -179,8 +300,17 @@ def main():
     c.add_argument("--disk", action="append", default=[])
     r = sub.add_parser("report")
     r.add_argument("--disk", action="append", default=[])
+    f = sub.add_parser("freeable")
+    f.add_argument("--disk", action="append", default=[], help="a disk whose free space to report")
+    f.add_argument("--worktree", action="append", default=[], help="a kept worktree of an archived session")
+    f.add_argument("--build-folder", action="append", default=[], help="build output of a landed or archived row")
+    f.add_argument("--derived-data-root", action="append", default=[],
+                   help="a folder whose subfolders are each listed (e.g. Xcode's DerivedData)")
+    f.add_argument("--only-given", action="store_true", help="skip the simulator and snapshot readings")
     a = p.parse_args()
-    return check(a) if a.cmd == "check" else report(a)
+    if a.cmd == "check":
+        return check(a)
+    return freeable(a) if a.cmd == "freeable" else report(a)
 
 
 if __name__ == "__main__":

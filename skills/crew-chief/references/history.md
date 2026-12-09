@@ -279,3 +279,19 @@ leaves. A later run on the bundle that carries them confirms them.
 | A standby successor started before the user leaves, sent `go:` when its predecessor's note arrives (the user's request) | The app refuses a start in a turn the user did not start: a READY note arrived at 11:57 PM and the next chunk's card waited 4 hours 22 minutes for the user's click |
 | The timer's firing runs `timer_check.py --fired` (R4-1) | At two firings the check read the timer that had just ended by design as "timer GONE" and prescribed the lost-timer path; the coordinator had to see through it each time |
 | `measure_ready.py check` fails a READY note without the "Other worktrees I made" row (R4-2) | Three of five notes on `b230650` left the row out, gave the fact in prose, and passed |
+
+## Decisions from the insights report (12/09/2026, not yet confirmed by a run)
+
+The user ran an insights report on 12/09/2026; its friction was checked against `64bcc4f`, and the
+user decided six changes by card the same day. C4 as first proposed (an autonomous lander) was
+declined because commits happen only on the user's word; the user chose offered standing approvals
+instead.
+
+| Rule | Evidence |
+|---|---|
+| A disk short of space gets a read-only freeable list and one question; the coordinator never deletes (C1) | E42: about 3 hours of a run held on a disk gate while worktrees, build folders and snapshots that could go sat unlisted |
+| Config `preflight`, printed as the brief's "Before round 1" step and checked (C2) | E51: round one restarted repeatedly on actor-isolation compile errors in closures and test helpers; shell loops silently did nothing on word splitting and unquoted paths |
+| Commit, compare with the recorded patch (`commit-check`), then push (C3) | A pre-commit hook rewrote text outside the approved change, and the push carried it |
+| A chunked row's start offers a pre-filled standing landing approval (C4) | Chunks waited for a landing click; an autonomous lander was declined as against the commit-on-the-user's-word rule |
+| `measure_ready.py check` fails an empty patch or one with no `diff --git` section; the brief asks for `git diff --stat` first (C5) | A READY note carried an empty patch |
+| Read live state before acting on a named session, row or release (C6) | A request asked to promote a session that had already been promoted |
