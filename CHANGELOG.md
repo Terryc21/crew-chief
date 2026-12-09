@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.0.3 (12/09/2026)
 
-Six changes the user decided by card on 12/09/2026, from the friction an insights report traced in
-earlier runs (checked against `64bcc4f`). No counted run covers them yet.
+Released 12/09/2026. Six changes the user decided by card on 12/09/2026, from the friction an
+insights report traced in earlier runs (checked against `64bcc4f`). No counted test run covers this
+release: the user tagged it directly ("tag it v1.0.3"), and the last counted run, run 6, confirmed
+1.0.1.
 
 - **A disk short of space gets a freeable list (C1).** `machine_gate.py freeable` lists, read-only,
   what could be freed, with sizes and the command that would free each: kept worktrees of archived
