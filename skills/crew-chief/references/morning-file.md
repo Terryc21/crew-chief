@@ -43,6 +43,8 @@ left keeps its worktree until then), with its size. "None" when there are none.
 ## 1. Decisions (answer these first; sends wait on some)
 
 Likelihood written level first, as in the READY notes (`references/likelihood.md`).
+A side session's decisions-first list (SKILL.md step 4) is one block: its unanswered items
+together, numbered under the row (`<row>-1`, `<row>-2`), each with the session's recommendation.
 
 | # | Item | Question | Likelihood | Recommended |
 |---|---|---|---|---|

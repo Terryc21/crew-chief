@@ -295,3 +295,9 @@ instead.
 | A chunked row's start offers a pre-filled standing landing approval (C4) | Chunks waited for a landing click; an autonomous lander was declined as against the commit-on-the-user's-word rule |
 | `measure_ready.py check` fails an empty patch or one with no `diff --git` section; the brief asks for `git diff --stat` first (C5) | A READY note carried an empty patch |
 | Read live state before acting on a named session, row or release (C6) | A request asked to promote a session that had already been promoted |
+
+## Decision from the second insights report (12/09/2026, 9:17 AM, not yet confirmed by a run)
+
+| Rule | Evidence |
+|---|---|
+| A side session scans its brief and the existing tests for decisions before its first edit, sends them as one numbered list, and goes on with what no decision blocks; the coordinator asks them as one batch (step 4) | Several builders ended PARTIAL on decisions found mid-run: six landed assertions encoding old behaviour, D1 to D6, a book chapter's example |

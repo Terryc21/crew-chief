@@ -87,6 +87,9 @@ own scale when the brief names one, or a citation of another row's rating that n
 whose Likelihood cell has neither, and lists each citation so the coordinator checks the cited row
 has a rating.
 
+Each decision your decisions-first list carried says so, with the answer if one came; a decision
+found later is marked "found mid-run", with why the scan missed it.
+
 | Row | Decision or finding | Likelihood | Before / after for the user | Data at risk | Recommendation |
 |---|---|---|---|---|---|
 

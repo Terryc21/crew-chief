@@ -1144,6 +1144,16 @@ class BriefTests(unittest.TestCase):
         self.assertIn("FAIL required", r.stdout)
         self.assertIn("A restart of your session", r.stdout)
 
+    def test_a_brief_missing_the_decisions_first_paragraph_fails_by_line(self):
+        # 12/09/2026 insights report: builders ended PARTIAL on decisions found mid-run.
+        start = self.filled.index("Decisions first:")
+        end = self.filled.index("why the scan missed it.", start) + len("why the scan missed it.")
+        r = self.run_brief(self.filled[:start] + self.filled[end:])
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL required", r.stdout)
+        self.assertIn("Decisions first", r.stdout)
+        self.assertIn("one numbered list", r.stdout)
+
     def test_a_brief_with_an_older_never_list_fails_by_item(self):
         # 11/29/2026 finding 19: a brief built from an earlier brief can carry the Never list as it
         # stood before the standing approvals.

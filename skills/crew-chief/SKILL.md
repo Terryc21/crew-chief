@@ -618,6 +618,19 @@ refuses").
   and relay the answer ("How questions reach the user"). A report that it asked the user directly
   anyway: the top block, with a card. Away mode: neither should happen (the brief says not to ask);
   record it in the morning file's section 0.
+- **A side session's decisions-first list** (the brief sends one before its first edit, or a line
+  saying it found none) reaches the user as one batch. Answer each item already decided, citing the
+  decision. Present mode, the rest together: under the default `cards_while_side_sessions_run`
+  (the sending session is running, so this is the usual case), the numbered list goes under "Still
+  waiting for your answer" and one question in the closing box, "Take every recommendation for
+  <row>?" (Accept all · Answer by number). Under `"always"`: four items or fewer, one card with a
+  question per item, recommendation first; more, the list in text and that one question as a card.
+  Every card adds "Discuss in <session>". Lists that arrive before the reply is written share it,
+  grouped by row. Relay the answers to each session in one message, the user's words verbatim. Away
+  mode: the unanswered items go into the morning file's section 1 as one block under the row, and
+  the side session gets one line naming the items answered. *Why:* builders ended PARTIAL on
+  decisions found mid-run (six landed assertions encoding old behaviour, D1 to D6, a book example),
+  each asked on its own near the end (insights report, 12/09/2026).
 
 ### 4a. When something goes wrong
 

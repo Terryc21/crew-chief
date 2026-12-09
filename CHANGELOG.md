@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Decisions first.** Before its first edit, a side session scans its brief, what it reads first,
+  its files and the tests that cover them for decisions the user will have to make (a landed
+  assertion encoding the behaviour the row changes, open behaviour, a scope edge, a product or
+  wording choice). It sends them to the coordinator as one numbered list with a recommendation each,
+  or "none found", and goes on with the parts no decision blocks. The coordinator answers what is
+  already decided and asks the rest as one batch: a list and one "Take every recommendation?"
+  question in present mode, one morning-file block in away mode. A decision found later is marked
+  "found mid-run" in the READY note. Builders had ended PARTIAL on decisions found mid-run, asked
+  one at a time near the end (second insights report, 12/09/2026). `BRIEF_REQUIRED` gains three
+  lines, so a brief built before this change fails the brief check.
+
 ## 1.0.3 (12/09/2026)
 
 Released 12/09/2026. Six changes the user decided by card on 12/09/2026, from the friction an

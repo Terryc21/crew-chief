@@ -199,6 +199,9 @@ BRIEF_REQUIRED = [
     "and push only if it exits 0. On exit 1 or 2 do not push",
     "run git diff --stat against your base commit",
     "never an empty file",
+    "Decisions first: after your baseline and before your first edit, scan this brief",
+    "Send the coordinator what you found as one numbered list in one message",
+    'your READY note marks it "found mid-run" with why the scan missed it',
 ]
 PLACEHOLDER = re.compile(r"<[^<>\n]{1,80}>")
 # Fields the side session fills, or that stay literal in the batch paragraph's per-row commands.
