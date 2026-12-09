@@ -12,6 +12,12 @@
   "found mid-run" in the READY note. Builders had ended PARTIAL on decisions found mid-run, asked
   one at a time near the end (second insights report, 12/09/2026). `BRIEF_REQUIRED` gains three
   lines, so a brief built before this change fails the brief check.
+- **Provisional, kept apart.** A part blocked on a decision other than a product or wording choice
+  is built with the recommended answer as its own provisional patch, made in a scratch worktree on
+  top of the main patch; neither the main patch nor the worktree carries it. The READY note lists
+  it with the decision it waits on, `measure_ready.py check` checks it like the Patch row, and the
+  coordinator lands it only on the user's answer for that decision, dropping it on any other.
+  The user's choice for blocked parts (12/09/2026).
 
 ## 1.0.3 (12/09/2026)
 

@@ -1154,6 +1154,13 @@ class BriefTests(unittest.TestCase):
         self.assertIn("Decisions first", r.stdout)
         self.assertIn("one numbered list", r.stdout)
 
+    def test_a_brief_missing_the_provisional_patch_lines_fails_by_line(self):
+        cut = self.filled.replace("Your main patch\nand worktree never carry it.", "")
+        self.assertNotEqual(cut, self.filled)
+        r = self.run_brief(cut)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("never carry it", r.stdout)
+
     def test_a_brief_with_an_older_never_list_fails_by_item(self):
         # 11/29/2026 finding 19: a brief built from an earlier brief can carry the Never list as it
         # stood before the standing approvals.
@@ -3130,6 +3137,24 @@ class InsightsDecisionsTests(unittest.TestCase):
         r = self.note_with_patch(f"`{p}`")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("PASS patch", r.stdout)
+
+    def test_ins_dec_1_an_empty_provisional_patch_fails_beside_a_real_patch(self):
+        (self.wt / "a.txt").write_text("changed\n")
+        p = self.dir / "p.patch"
+        p.write_bytes(subprocess.run(["git", "diff"], cwd=self.wt, capture_output=True, env=GIT_ENV).stdout)
+        q = self.dir / "q.patch"
+        q.write_bytes(b"")
+        wt_hash = self.measure("worktree-hash", str(self.wt)).stdout.split()[1]
+        note = self.dir / "note.md"
+        note.write_text(f"# X READY\n| Patch | `{p}` | n/a |\n"
+                        f"| Provisional patch, one row per decision | `{q}`: waits on D1 | n/a |\n"
+                        f"| Worktree (uncommitted) | `{self.wt}`, branch x | see below |\n"
+                        f"**Worktree fingerprint:** `{wt_hash}`\n")
+        r = self.measure("check", str(note))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("PASS patch: Patch:", r.stdout)
+        self.assertIn("FAIL patch", r.stdout)
+        self.assertIn("write the Provisional patch row as none", r.stdout)
 
     def test_c5_a_none_row_is_info_and_no_row_skips(self):
         r = self.note_with_patch("none: design row")

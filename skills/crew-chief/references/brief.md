@@ -109,11 +109,18 @@ or wording choice. For a batch, scan every row's. Do not ask again what you read
 decided. Send the coordinator what you found as one numbered list in one message, each item with
 its options, your recommended answer first, and its likelihood; or one line, "decisions first: none
 found". Then go on with the parts no decision blocks (a product or wording choice is built with your
-recommendation, marked provisional, as the Never paragraph says). <present: "Wait for the answers
-only when every part left is blocked, and then wait idle." | away: "Answers come only for decisions
-already made: carry each unanswered item into your READY note's Open decisions, and stop at a still
-point when every part left is blocked."> A decision you find later goes to the coordinator as your
-Mode paragraph says, and your READY note marks it "found mid-run" with why the scan missed it.
+recommendation, marked provisional, as the Never paragraph says). Build any other blocked part with
+your recommended answer, kept apart: once your main patch is written, from your worktree's top
+folder run git worktree add --detach "../<short name>-provisional-<decision>" HEAD, and there run
+git apply --index <your patch>, make that part's edits, check them as your Test scope line says,
+and write git diff (it holds only those edits) to
+<notes folder>/<short name>-PROVISIONAL-<row>-<decision>.patch, one per decision. Your main patch
+and worktree never carry it. If the answer comes before your READY note: the recommended one, git
+apply that patch in your worktree, where it joins your main patch; another, build that instead and
+drop the provisional patch. Each decision still unanswered goes in your READY note's Open
+decisions with its provisional patch (away mode: answers come only for decisions already made). A
+decision you find later goes to the coordinator as your Mode paragraph says, and your READY note
+marks it "found mid-run" with why the scan missed it.
 
 <Only for a batch the user approved (SKILL.md step 2.6): "You have <n> rows, in this order:
 <for each: row id, one sentence on what done looks like, the files you own for it, what to read

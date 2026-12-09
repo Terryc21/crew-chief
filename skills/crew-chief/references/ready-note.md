@@ -21,6 +21,7 @@ else not done that the reader might assume was.>
 |---|---|---|
 | Handoff / design / draft | `<absolute path>` | `<full hash>` |
 | Patch | `<absolute path>`, or "none: <why>" when `git diff --stat` showed nothing | `<full hash>` |
+| Provisional patch, one row per decision, or "none" | `<absolute path>`: waits on <decision row>, built with the recommended answer | `<full hash>` |
 | Evidence per-file hash list | `<absolute path>` | `<full hash of the list file>` |
 | Worktree (uncommitted) | `<absolute path>`, branch <name> | see the fingerprint below |
 | Other worktrees I made (rebase, negative-control scratch, a batch row's), one per line, or "none" | `<absolute path>`: <what it was for> | n/a |
@@ -87,8 +88,9 @@ own scale when the brief names one, or a citation of another row's rating that n
 whose Likelihood cell has neither, and lists each citation so the coordinator checks the cited row
 has a rating.
 
-Each decision your decisions-first list carried says so, with the answer if one came; a decision
-found later is marked "found mid-run", with why the scan missed it.
+Each decision your decisions-first list carried says so, with the answer if one came, and names its
+provisional patch if it has one; a decision found later is marked "found mid-run", with why the scan
+missed it.
 
 | Row | Decision or finding | Likelihood | Before / after for the user | Data at risk | Recommendation |
 |---|---|---|---|---|---|

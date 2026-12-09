@@ -827,6 +827,10 @@ Before recording anything, each of these must hold:
    it. Never state one from memory, from another note, or from a side session's message; this binds
    what you tell the user as much as what you record.
 
+A provisional patch (the brief's "Decisions first") is checked like the main patch: its hash, the
+check's patch line, and `git -C <worktree> apply --check <provisional patch>` (read-only), since it
+applies on top of the main patch. Neither the worktree nor the main patch may carry it.
+
 Any mismatch: record nothing for that row, send the side session the mismatch, and wait for its
 corrected note, at most `max_corrected_notes` times (step 4a).
 
@@ -876,6 +880,15 @@ per decision that gates a start or a send (`references/questions.md`, "When a ca
 (`references/morning-file.md`), and keep it current: at each landing, send and READY note, rewrite
 the lines they change (never only append) and its "as of" line. It is the one place the user reads
 first.
+
+**A provisional patch waits on its decision.** No landing relay names it, and no standing approval
+covers it, until the user answers the decision it waits on. The recommended answer: relay it to the
+side session, which runs `git apply` on the patch in its worktree and sends its new worktree
+fingerprint; then the patch lands with the row's other patches (trial merge, commit-check). Another
+answer: record the patch as dropped, unapplied, relay the answer for that session to build, and the
+row's main patch lands without it. *Why:* the user's choice for blocked parts on 12/09/2026,
+"Provisional, kept apart": the builder finishes, and a choice the user did not make never rides
+into a landing.
 
 **A sibling scan is a decision too, and the coordinator owns the offer.** A side session cannot make
 the project's after-fix offer itself (its brief forbids asking the user), so it names the candidate in

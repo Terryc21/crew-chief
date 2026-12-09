@@ -301,3 +301,4 @@ instead.
 | Rule | Evidence |
 |---|---|
 | A side session scans its brief and the existing tests for decisions before its first edit, sends them as one numbered list, and goes on with what no decision blocks; the coordinator asks them as one batch (step 4) | Several builders ended PARTIAL on decisions found mid-run: six landed assertions encoding old behaviour, D1 to D6, a book chapter's example |
+| A part blocked on a decision other than a product or wording choice is built as a separate provisional patch, landed only on the user's matching answer (step 7) | The user's choice, "Provisional, kept apart", over waiting idle or building it into the main patch |

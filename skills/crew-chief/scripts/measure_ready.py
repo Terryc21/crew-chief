@@ -23,7 +23,8 @@ Checks:
                backticks, or as a "<hash>  <path>" line) is hashed now and compared
   hash list    a hashed file that is itself a per-file list ("<sha256>  <path>" lines) has every
                entry measured too; relative entries resolve against the note's worktree
-  patch        the file on the note's Patch row is not empty and has at least one `diff --git`
+  patch        the file on the note's Patch row (and on each Provisional patch row) is not empty
+               and has at least one `diff --git`
                section (FAIL otherwise; INFO when the row names no file, SKIP when there is no row).
                12/09/2026: a READY note carried an empty patch
   worktree     the note's "Worktree fingerprint:" line against worktree-hash of the worktree path
@@ -202,6 +203,8 @@ BRIEF_REQUIRED = [
     "Decisions first: after your baseline and before your first edit, scan this brief",
     "Send the coordinator what you found as one numbered list in one message",
     'your READY note marks it "found mid-run" with why the scan missed it',
+    "Build any other blocked part with your recommended answer, kept apart",
+    "Your main patch and worktree never carry it.",
 ]
 PLACEHOLDER = re.compile(r"<[^<>\n]{1,80}>")
 # Fields the side session fills, or that stay literal in the batch paragraph's per-row commands.
@@ -210,7 +213,8 @@ SIDE_SESSION_FIELDS = {"<your command>", "<your worktree>", "<row>", "<the new c
                        "<the file to break>", "<exact text>", "<broken text>",
                        "<compile-only command>", "<one test that should catch it>",
                        "<the run that should catch it>",
-                       "<each recorded patch, in landing order>"}
+                       "<each recorded patch, in landing order>", "<decision>",
+                       "<your patch>"}
 BRIEF_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
                               "references", "brief.md")
 SKILL_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "SKILL.md")
@@ -443,16 +447,26 @@ def check_hash_list(path, worktree):
 
 
 def check_patch(text):
-    """The note's Patch row: an empty file, or one with no `diff --git` section, carries nothing to
-    land (12/09/2026: a READY note recorded an empty patch)."""
-    row = next((line for line in text.splitlines()
-                if line.strip().lstrip("|").strip().lstrip("*").strip().lower().startswith("patch")), None)
-    if row is None:
+    """The note's Patch row, and each Provisional patch row: an empty file, or one with no
+    `diff --git` section, carries nothing to land (12/09/2026: a READY note recorded an empty patch)."""
+    rows = []
+    for line in text.splitlines():
+        label = line.strip().lstrip("|").strip().lstrip("*").strip().lower()
+        if label.startswith("patch") and not any(kind == "Patch" for kind, _ in rows):
+            rows.append(("Patch", line))
+        elif label.startswith("provisional patch"):
+            rows.append(("Provisional patch", line))
+    if not rows:
         report("SKIP", "patch", "no Patch row in the note")
         return
+    for kind, row in rows:
+        check_one_patch(kind, row)
+
+
+def check_one_patch(kind, row):
     m = BACKTICK_PATH.search(row)
     if not m:
-        report("INFO", "patch", f"Patch row names no file: {row.strip()[:120]}")
+        report("INFO", "patch", f"{kind} row names no file: {row.strip()[:120]}")
         return
     path = m.group(1)
     if not os.path.isfile(path):
@@ -461,7 +475,7 @@ def check_patch(text):
     size = os.path.getsize(path)
     if size == 0:
         report("FAIL", "patch", f"{path}: empty (0 bytes); write the patch again from the worktree, "
-               "or write the Patch row as none with why")
+               f"or write the {kind} row as none with why")
         return
     with open(path, "rb") as f:
         sections = sum(1 for line in f if line.startswith(b"diff --git "))
@@ -469,7 +483,7 @@ def check_patch(text):
         report("FAIL", "patch", f"{path}: {size} bytes but no `diff --git` section, so nothing would "
                "apply; write it with git diff (new files: git diff --no-index /dev/null <file>)")
         return
-    report("PASS", "patch", f"{path}: {sections} `diff --git` section(s), {size} bytes")
+    report("PASS", "patch", f"{kind}: {path}: {sections} `diff --git` section(s), {size} bytes")
 
 
 def check_worktree(text):
