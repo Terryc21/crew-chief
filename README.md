@@ -63,7 +63,12 @@ side. For a single task, it tells you a plain session would cost less and offers
 
 - **Work is checked before it counts.** "Done, tests pass" is not taken on trust. The coordinator
   re-measures what it can (file contents, which copy the work is in, whether a build is still
-  running) and sends back a report that doesn't hold up.
+  running) and sends back a report that doesn't hold up. A report whose patch is empty, or holds no
+  actual change, fails the check.
+
+- **What lands is what was checked.** When a task lands, the side session commits, then compares
+  the commit with the patch that was checked, and pushes only if they match. If a pre-commit hook
+  changed anything, the push waits and you see the extra change first.
 
 - **Mornings start with one file.** Say you're leaving ("overnight", "while I'm away") and it asks
   nothing until you're back. Every decision waits in one morning file with a recommendation, and the
@@ -77,6 +82,13 @@ side. For a single task, it tells you a plain session would cost less and offers
   Tasks that overlap run one after another, never side by side.
 - **Builds take turns.** Every build or test waits for a shared slot, behind a check of memory
   pressure, CPU and disk, so builds can't pile up and stall the machine.
+- **A full disk gets a list, not a stall.** When a disk runs short, the coordinator lists what could
+  be freed (old worktrees, build folders, unavailable simulators, local snapshots) with each one's
+  size, and asks you which to free. It gives you the commands; it never deletes anything itself.
+- **Checks before the first build.** An optional `preflight` list in your config (for example: check
+  new code for thread-safety mistakes, quote every path in shell scripts) goes into every side
+  session's instructions as a step to do before its first build, and an instruction set that leaves
+  one out fails its check before the session starts.
 - **Small tasks can share a session.** With your approval, a few small tasks with no shared files can
   be worked by one side session, each in its own worktree with its own report.
 - **Sessions hand off before they fill up.** Each session, the coordinator included, hands off to a
@@ -100,7 +112,9 @@ These rules bind the coordinator and every side session, whatever a side session
 - It never commits, pushes or merges, except on your own word for that specific change, or under a
   standing landing approval you gave in your own words naming the row, phase and paths
   ([references/standing-approvals.md](skills/crew-chief/references/standing-approvals.md)). A
-  general "go ahead" approves nothing.
+  general "go ahead" approves nothing. When a task worked in chunks starts, the coordinator offers
+  you that approval pre-filled, to accept, edit or skip; only your answer is recorded, and every
+  landing it covers is still checked first.
 - It never changes a release-blocking ledger row's status, except on your word naming the row.
 - It never archives a session you haven't named or clicked, or one whose work isn't saved outside
   its worktree.
