@@ -285,18 +285,19 @@ copy. To change carry-on, edit it in its own repository and bring the change her
   session ends a turn, the app sends the coordinator a note and the coordinator takes a turn to
   handle it. Each step of that turn re-reads everything the coordinator has read and written so
   far, so the same note costs more late in a long run than early in it. In one week of the
-  author's own use (12/03 to 12/10/2026), coordinator wake-ups and the work each one set off took
-  32.9% of all the tokens used, and the costliest came from coordinators more than 300,000 tokens
-  deep. Most of it (98%) was read from cache, which costs less than fresh input, so the raw total
-  overstates the cost. What keeps it down:
+  author's own use (12/03 to 12/10/2026), coordinator sessions used about 29% of all tokens:
+  wake-ups 5.6%, timer firings 3.9%, messages from side sessions 8.2%, and the user's own prompts
+  in the coordinator 12.6%. Most of it was read from cache, which costs less than fresh input.
+  What keeps it down:
   - A routine wake (a progress note, a "still waiting") gets one line and one quick check. Full
     checks wait for a READY note or the timer.
   - Side sessions chain a round's tests into one job, so a round costs one wake instead of one per
     test step.
-  - The coordinator hands itself off to a fresh successor once its context passes
+  - The coordinator hands itself off to a fresh successor past
     `coordinator_successor_after_takeover_tokens` or `coordinator_successor_hard_ceiling_tokens`.
-    Lower them in your config to hand off sooner: each wake then re-reads less, in exchange for
-    more frequent takeovers.
+    A hand-off is not cheap (in that week about 25 steps for the outgoing coordinator and 10 times
+    its starting context for the successor), so lowering them saved little and added hand-offs;
+    carry-on's break-even line shows the trade for a given run.
   - Fewer side sessions at once means fewer wakes.
 
 **What would help most:** [open an issue](https://github.com/Terryc21/crew-chief/issues) describing
