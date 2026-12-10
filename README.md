@@ -293,6 +293,9 @@ copy. To change carry-on, edit it in its own repository and bring the change her
     checks wait for a READY note or the timer.
   - Side sessions chain a round's tests into one job, so a round costs one wake instead of one per
     test step.
+  - Helper sessions (subagents) get explicit paths in their brief and are told that each step re-reads
+    everything, so independent searches go together in one step and only the lines a search points to
+    get read. The same reads take fewer steps, so a helper finishes sooner.
   - The coordinator hands itself off to a fresh successor past
     `coordinator_successor_after_takeover_tokens` or `coordinator_successor_hard_ceiling_tokens`.
     A hand-off is not cheap (in that week about 25 steps for the outgoing coordinator and 10 times
