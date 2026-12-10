@@ -18,6 +18,17 @@
   it with the decision it waits on, `measure_ready.py check` checks it like the Patch row, and the
   coordinator lands it only on the user's answer for that decision, dropping it on any other.
   The user's choice for blocked parts (12/09/2026).
+- **No coordinator marker in a side-session title.** Before every start or card, the coordinator
+  checks the title against the literal words of `coordinator_title_pattern` (for the default,
+  "Crew-Chief"; case, hyphens and spaces ignored). A side-session title that contains them is
+  replaced with the next title from `session_title_pattern`, and the start's line says so. Only a
+  coordinator, a successor coordinator included, carries the marker. A `session_title_pattern` that
+  itself contains the marker stops side-session starts until the user changes one of the patterns,
+  and step 0 says so. A hand-typed worker title carried the marker on 12/09/2026, and the user, who
+  finds coordinators in the sidebar by that word, could no longer tell them from workers. The
+  user's decision (12/10/2026): keep "Crew-Chief" as the marker and enforce it in the skill.
+  The brief template now calls `session_title_pattern` the side-session title pattern, not the
+  coordinator's.
 
 ## 1.0.3 (12/09/2026)
 

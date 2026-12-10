@@ -290,6 +290,9 @@ declines (it asks before replacing a title the user set, and declines in an unat
 keep the old title, say so, and write the pattern's title in the run-state file anyway. Titles already given, and file names and paths, are never renamed. *Why:* side sessions had
 a title pattern and the coordinator had none, so a project kept its coordinator naming in its own
 memory (12/06/2026, the user's decision: a config key, default `{project} Crew-Chief R{n}`).
+This pattern's literal words are the coordinator marker, which no side session's title may carry
+(step 3, "No marker in a side-session title"): if `session_title_pattern` contains it, or the
+pattern has no literal word, say so in this message.
 
 Also in that message:
 - **The status line, then the mode and how to change it.** First line: the status line
@@ -515,6 +518,28 @@ For each candidate row:
 `session_title_pattern`, and the brief from `references/brief.md` filled in. An approved batch (step
 2.6) is one side session with the brief's batch block. Report each start in one line. Start nothing
 past the run limits, the running-session cap or the weekly pace check in step 4a.
+
+**No marker in a side-session title.** Before every `start_session` and every card this session
+makes, check the title. This covers rows and batches; design, probe and read-only rows; a stalled
+row's successor (step 4a); a row's successor (step 8); a standby successor (step 0, "Away mode's
+starts"); and every card in away mode or in a turn the user did not start ("Starts the app refuses"). The marker is the
+literal words of `coordinator_title_pattern`, leaving out placeholders and any word joined to one:
+for the default `{project} Crew-Chief R{n}`, "Crew-Chief" ("R{n}" is not a word of its own).
+Compare without regard to case, counting a hyphen, a space or nothing between the marker's words as
+the same, so "crew chief" and "CrewChief" match "Crew-Chief". A title that contains the marker,
+typed by hand or carried over from a note, a card or a predecessor, is replaced with the next title
+from `session_title_pattern`, and the start's line says so ("title '<old>' carried the coordinator
+marker; started as '<new>'"). Only a coordinator carries the marker, a coordinator successor
+included (step 8); that start is the one exception. If `session_title_pattern` itself contains the
+marker, the config contradicts this rule: start no side session until the user changes one of the
+two patterns. A `coordinator_title_pattern` with no literal word has no marker, and the check is off
+(step 0 said so). *Why:* the user finds coordinators in the sidebar by the marker in their titles,
+and on 12/09/2026 a coordinator hand-typed a probe worker's title with the marker in it, after which
+coordinators and workers could no longer be told apart. The user, 12/10/2026: "The phrase
+Crew-Cheif should only occur in a cordinator file. any session succeding from that corodinator
+session should not have "Crew-Cheif" in its name." The same day the user kept the word "Crew-Chief"
+as the marker rather than "coordinator", which appears in ordinary titles, and chose to enforce it
+in the skill rather than in one project's memory.
 
 **Ask to hear when it stops.** After each start, subscribe once: `SendMessage` to the side session
 with `notify_when_idle: true` and no message (it costs that session nothing). Address it by the name
@@ -1101,7 +1126,8 @@ points ran past its hand-off point and its ceiling and was compacted (11/26/2026
 run-state file up to date, hand off through carry-on and tell the user which session to talk to.
 The successor's title is the next coordinator title (`coordinator_title_pattern`, step 0), not the
 side-session name carry-on's step 6 makes from `session_title_pattern`: give it as the
-`start_session` title or on the card, and write it on the carry-on block's `Next session:` line. In
+`start_session` title or on the card, and write it on the carry-on block's `Next session:` line.
+This is the one start whose title carries the coordinator marker (step 3). In
 present mode ask first, on the hand-off card with its off-ramp ("Hand off" or "Turn Crew Chief
 off", with the measured takeover cost); away mode hands off within the away budget.
 Name the run-state file's full path in the carry-on block, and open the successor's brief (its first

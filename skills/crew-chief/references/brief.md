@@ -19,7 +19,7 @@ builder ran on a brief that then failed the check, and the skill said nothing ab
 ```text
 Row <row id>: <one sentence: what done looks like>.
 
-Your short name: <short name>, the part of your session title that the coordinator's title pattern
+Your short name: <short name>, the part of your session title that the side-session title pattern
 (<session_title_pattern>) fills in, e.g. "5g" in "MyApp 5g". Use it in your READY note's file
 name, your build-slot label and your simulator's name.
 
