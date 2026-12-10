@@ -267,7 +267,13 @@ empty and has a diff --git section for every file they show. Nothing to show mea
 the Patch row as "none" with why, never an empty file. Then write your READY note to
 <notes folder>/<short name>-READY-<row>.md using the template at <path to references/ready-note.md>. As your very last step, after every edit, run
 python3 -I "<skill dir>/scripts/measure_ready.py" worktree-hash "<your worktree>" and put the hash
-in the note's "Worktree fingerprint" line. Then send your coordinator the note's path in one line
-with SendMessage, by its id. Do not rely on your turn ending to tell it: the app reports that to the
-session that started you, which may be an earlier coordinator. Your last message repeats that line.
+in the note's "Worktree fingerprint" line. Then tell your coordinator the note's path in one line.
+If your coordinator's id (above) is the id of the session that started you (your session's
+instructions give it) and no message has named another coordinator since, end your turn with that
+line as the first line of your last message: the app reports your turn's end to the session that
+started you and quotes its first 400 characters, so that one notice carries the path, and a
+SendMessage as well would wake your coordinator twice. Otherwise send the line with SendMessage, by
+your coordinator's id, and make it the first line of your last message too: your turn's end is
+reported only to the session that started you, which may be an earlier coordinator. Questions
+always go by SendMessage, as above.
 ```

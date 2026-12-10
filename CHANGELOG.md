@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **Coordinator wake-ups cost less, with nothing added for the user** (12/10/2026). Measured over
+  the week 12/03 to 12/10/2026 (6,087M tokens in all), coordinator sessions used 1,765M: wake-ups
+  339M (5.6% of the week), timer firings and other task notifications 236M (3.9%), messages from
+  side sessions 501M (8.2%). The session report's "32.9% wake-ups" counted side sessions' own runs,
+  which also begin with the "Linked sessions now" reminder. Changes:
+  - **One notice per READY note.** A side session whose coordinator is the session that started it
+    ends its turn with the READY path as the first line of its last message and sends no
+    SendMessage; the app's turn-end notice carries it. Before, every READY note woke the
+    coordinator twice (97 pairs in the week; the second notice cost 86M). After a coordinator
+    hand-off, or when told of another coordinator, the side session still sends it by SendMessage.
+    Questions always go by SendMessage. `measure_ready.py brief` checks the new wording.
+  - **No message that only acknowledges.** Step 4's "Hold what can wait" now holds
+    acknowledgements of reports and READY notes, and sends "your coordinator is now" at once. About
+    one in three non-READY wakes followed a coordinator message the side session did not need.
+  - **A timer firing reads in one step.** Step 4a makes `timer_check.py --fired`, `list_sessions`
+    and `get_usage` parallel calls in one message, then writes the run-state file and starts the next
+    timer in one more. Firings took a median of 5 steps; the same checks now take 2.
+  - **carry-on 0.2.1+ (85569a0):** the break-even line counts the successor's takeover (about 10
+    times the baseline) plus the outgoing hand-off (about 25 steps at full context). Step 8 says so
+    and, for a side session's next round, counts the takeover alone.
+  - **Coordinator hand-off defaults unchanged** (500,000 and 850,000). Replayed at 250k they saved
+    1.3% of the week in raw tokens, nothing cache-weighted, and added 14 hand-offs. `config.md`
+    records the measurement.
+  User experience: nothing new to click or answer; timer firings finish about 15 to 25 seconds
+  sooner, and a prompt typed to a coordinator waits behind fewer wake turns. Token cost: lower,
+  estimated 140M to 235M a week (2.3% to 3.9%), reasoned from the week's step counts; after-figure
+  pending a comparable run's `/session-report`.
+
 - **Decisions first.** Before its first edit, a side session scans its brief, what it reads first,
   its files and the tests that cover them for decisions the user will have to make (a landed
   assertion encoding the behaviour the row changes, open behaviour, a scope edge, a product or

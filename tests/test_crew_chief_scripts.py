@@ -1098,12 +1098,12 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_a_brief_missing_the_sendmessage_paragraph_fails_by_line(self):
-        cut = self.filled.split("Then send your coordinator")[0]
+        cut = self.filled.split("Then tell your coordinator the note's path")[0]
         r = self.run_brief(cut)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("FAIL required", r.stdout)
-        self.assertIn("by its id", r.stdout)
-        self.assertIn("Do not rely on your turn ending", r.stdout)
+        self.assertIn("first line of your last message", r.stdout)
+        self.assertIn("by your coordinator's id", r.stdout)
 
     def test_an_unfilled_field_fails_by_name(self):
         r = self.run_brief(self.filled + "\nBase: <commit>\n")
@@ -1697,7 +1697,17 @@ class Run3TextTests(unittest.TestCase):
     def test_c4_coordinator_figure_unchanged_and_says_why(self):
         self.assertIn("| `coordinator_successor_after_takeover_tokens` | number | optional | 500000 |",
                       (SKILL_DIR / "references" / "config.md").read_text())
-        self.assertIn("Not tuned yet (12/01/2026)", self.config)
+        self.assertIn("Measured 12/10/2026, one week (12/03 to 12/10) of 23 coordinator sessions", self.config)
+        self.assertIn("so 500k stays", self.config)
+
+    def test_wake_cost_rules_12_10(self):
+        """A timer firing reads in one step, acknowledgements are held, and the brief sends a READY
+        path by SendMessage only when the coordinator is not the session that started it."""
+        self.assertIn("make three reads in one message, as parallel tool calls", self.skill)
+        self.assertIn("Never send a message that only acknowledges", self.skill)
+        self.assertIn("or \"your coordinator is now\" (step 0a", self.skill)
+        self.assertIn("so that one notice carries the path", self.brief)
+        self.assertIn("count the takeover alone", self.skill)
 
     def test_c5_timer_set_from_the_side_sessions_estimates(self):
         self.assertIn("wait that long plus 5 minutes instead of `check_interval_minutes`, never longer "

@@ -626,10 +626,14 @@ refuses").
 - **Hold what can wait while a side session is mid-job.** A message to a running side session makes
   it take a turn, and that turn's end wakes the coordinator. When it waits on a tracked job and the
   message needs no action before the job ends (a mode change, an answer it has not asked for yet,
-  a relay), keep it on the run-state file's line for that session and send it with the next message
-  it must get, or right after its next READY or progress report. Send at once only a stop, a wrong
-  file, a hang, or an answer it is waiting on. *Why:* on 12/01/2026 two of a side session's four turn
-  ends in five minutes were echoes of the coordinator's own messages (R4-4).
+  a relay, an acknowledgement of a report or a READY note), keep it on the run-state file's line for
+  that session and send it with the next message it must get, or right after its next READY or
+  progress report. Never send a message that only acknowledges: the side session's turn end that
+  follows costs you a full re-read. Send at once only a stop, a wrong file, a hang, an answer it is
+  waiting on, or "your coordinator is now" (step 0a; the side session needs it before its READY
+  note). *Why:* on 12/01/2026 two of a side session's four turn ends in five minutes were echoes of
+  the coordinator's own messages (R4-4); in the week 12/03 to 12/10/2026 about one in three
+  non-READY wakes followed a coordinator message the side session did not need.
 - A question from a side session: answer it only from decisions already made; otherwise handle it
   per the mode table.
 - **A side session asking for a file outside its list** (the brief sends it here before it edits
@@ -670,14 +674,17 @@ the harness re-invokes you from when it exits (for example, a background shell c
 `check_interval_minutes`, default 30, and exits). Start it with the shell tool's own tracked
 background mode (`run_in_background`), never with a shell `&` inside a foreground call: only a
 tracked command wakes you when it ends (run 6, W-5: two waits started with `&` never reported).
-Each time it fires, run the checks below in one
-command, `python3 -I "<skill dir>/scripts/timer_check.py" --fired` with the run-state file, the
-config and the same `--session`, `--card` and `--row` arguments its parts take (`--fired` because the
-timer that woke you has ended by design; without it, its pid reads as lost) (it runs the run-state, file,
-load, slot, simulator and bundle checks and prints a five-line summary; `--verbose` when a line needs
-its detail); then the stall check (`list_sessions`), this session's own context reading (step 8),
-and, from `checkpoint_from_tokens`, look for a STEP line in the run-state file's Log since the last
-firing (none: write the step now). Then start the next timer. **Set it from the side sessions' own
+Each time it fires, make three reads in one
+message, as parallel tool calls: `python3 -I "<skill dir>/scripts/timer_check.py" --fired` with the
+run-state file, the config and the same `--session`, `--card` and `--row` arguments its parts take
+(`--fired` because the timer that woke you has ended by design; without it, its pid reads as lost)
+(it runs the run-state, file, load, slot, simulator and bundle checks and prints a five-line summary;
+`--verbose` when a line needs its detail); the stall check (`list_sessions`); and this session's own
+context reading (`get_usage`, step 8). Then, in one more message unless a check needs action, write
+what the run-state file needs (the context reading; from `checkpoint_from_tokens`, a STEP line in the
+Log if none was written since the last firing) and start the next timer. *Why:* every step re-reads
+the whole conversation; in the week 12/03 to 12/10/2026 a firing took a median of 5 steps, and timer
+and task-notification turns cost 3.9% of all tokens. **Set it from the side sessions' own
 estimates:** when every running side session has said how long its current step takes (the brief
 asks for this when it waits on a background job), wait that long plus 5 minutes instead of
 `check_interval_minutes`, never longer than `stall_minutes`. Stop the timer when no side
@@ -1071,8 +1078,11 @@ coordinator keys never fall back to the side-session keys. A config that still h
 `successor_after_takeover_tokens`; step 0 says so. carry-on's script computes the point
 (`--takeover-baseline`, `--context`, `--coordinator`).
 
-**The break-even line, advice only.** The same report says after how many replies a fresh session
-would pay back its takeover, and with `--replies-left <N>` what starting fresh would save or cost.
+**The break-even line, advice only.** The same report says after how many replies starting fresh
+would pay for itself, and with `--replies-left <N>` what it would save or cost. It counts the
+successor's takeover (about 10 times the baseline) plus this session's own hand-off (about 25 steps
+at its current context), both measured 12/10/2026, and gives them apart. For a side session's next
+round its READY note is already written, so count the takeover alone (`--json`, `takeover`).
 Quote it on the "Before a coordinator hand-off" card, and when deciding whether a side session's
 next round goes to it or to a successor (its `N` from the side session's own estimate). Say its
 limits with it: context growth is left out, and cached re-reads may count for less against usage

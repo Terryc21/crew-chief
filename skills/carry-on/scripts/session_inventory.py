@@ -79,6 +79,12 @@ DEFAULT_SUCCESSOR_AFTER_TAKEOVER_TOKENS = 250_000
 DEFAULT_SUCCESSOR_HARD_CEILING_TOKENS = 650_000
 DEFAULT_COORDINATOR_AFTER_TAKEOVER_TOKENS = 500_000
 DEFAULT_COORDINATOR_HARD_CEILING_TOKENS = 850_000
+# What a hand-off costs, for the break-even line (advice only). Measured 12/10/2026 from one week of
+# coordinator transcripts (12/03-12/10/2026): a successor's takeover, up to its first get_usage
+# baseline, took 8 to 16 steps and 6 to 13 times its baseline in tokens (9 successors); the outgoing
+# session's hand-off, from carry-on to its end, took 18 to 28 steps at its full context (5 sessions).
+TAKEOVER_TOKENS_PER_BASELINE = 10
+HANDOFF_STEPS = 25
 # Before 11/25/2026 the soft limit was an absolute context size under this key. It is still read, as
 # the "after takeover" figure, when the new key is absent.
 DEPRECATED_SUCCESSOR_AT_CONTEXT_TOKENS = "successor_at_context_tokens"
@@ -149,11 +155,13 @@ def break_even_lines(b, p):
     caveat = ("Advice only: the hand-off points decide. Context growth is left out, and cached re-reads "
               "may count for less against usage limits (not measured), which would move this later")
     if b.get("replies_to_pay_back") is None:
-        return [f"  break-even: none yet; context ({p['context']:,}) is not above the takeover cost "
+        return [f"  break-even: none yet; context ({p['context']:,}) is not above this session's baseline "
                 f"({p['baseline']:,}), so a fresh session saves nothing per reply. {caveat}"]
-    L = [f"  break-even: a fresh session's takeover costs about {b['takeover']:,} (this session's baseline); "
-         f"each reply here re-reads about {p['context']:,}, so starting fresh pays back after about "
-         f"{b['replies_to_pay_back']:g} replies. {caveat}"]
+    L = [f"  break-even: starting fresh costs about {b['cost']:,}: the successor's takeover about "
+         f"{b['takeover']:,} ({TAKEOVER_TOKENS_PER_BASELINE} x this session's baseline) and this session's "
+         f"hand-off about {b['handoff_writing']:,} ({HANDOFF_STEPS} steps at this context). Each reply here "
+         f"re-reads about {p['context'] - p['baseline']:,} more than one in a fresh session, so starting fresh "
+         f"pays back after about {b['replies_to_pay_back']:g} replies. {caveat}"]
     s = b.get("saving_with_replies_left")
     if s is not None:
         n = b["replies_left"]
@@ -185,21 +193,27 @@ def handoff_point(limit, baseline=None, context=None):
 def break_even(baseline=None, context=None, replies_left=None):
     """Advice only: when starting a fresh session would cost less than continuing here.
     Every reply re-reads the whole context, so a reply here costs about `context` tokens and one in a
-    fresh session about its takeover. The fresh session's takeover is estimated by this session's own
-    baseline (measured, never guessed): it read about the same things to start. A fresh session pays
-    back its takeover after takeover / (context - takeover) replies. Context growth is left out, which
-    understates continuing's cost; cached re-reads may count for less against plan limits (not
-    measured), which overstates it. The hand-off points still decide; this line only advises."""
-    out = {"takeover": baseline, "replies_to_pay_back": None, "saving_with_replies_left": None,
-           "replies_left": replies_left}
+    fresh session about its baseline, which this session's own baseline estimates (measured, never
+    guessed): it read about the same things to start. Starting fresh costs two things: the successor's
+    takeover, about TAKEOVER_TOKENS_PER_BASELINE times that baseline (it re-reads a growing context
+    over several steps), and this session's own hand-off, about HANDOFF_STEPS steps at its current
+    context. Both are reported apart, so a caller whose hand-off note is already written can count the
+    takeover alone. Context growth is left out, which understates continuing's cost; cached re-reads
+    may count for less against plan limits (not measured), which overstates it. The hand-off points
+    still decide; this line only advises."""
+    out = {"takeover": None, "handoff_writing": None, "cost": None, "replies_to_pay_back": None,
+           "saving_with_replies_left": None, "replies_left": replies_left}
     if baseline is None or context is None or baseline <= 0:
         return out
+    out["takeover"] = TAKEOVER_TOKENS_PER_BASELINE * baseline
+    out["handoff_writing"] = HANDOFF_STEPS * context
+    out["cost"] = out["takeover"] + out["handoff_writing"]
     per_reply = context - baseline
     if per_reply <= 0:
         return out
-    out["replies_to_pay_back"] = round(baseline / per_reply, 1)
+    out["replies_to_pay_back"] = round(out["cost"] / per_reply, 1)
     if replies_left is not None:
-        out["saving_with_replies_left"] = replies_left * per_reply - baseline
+        out["saving_with_replies_left"] = replies_left * per_reply - out["cost"]
     return out
 
 
