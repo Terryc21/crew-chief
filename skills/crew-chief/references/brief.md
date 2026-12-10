@@ -194,6 +194,12 @@ Keep build and test output out of your context: run each command in its quiet fo
 result through a summary (the project's result tool, or the last lines and the errors), and never
 paste or read a full log. Every logged line is re-read on every later call.
 
+Helpers: if you launch a subagent, give it the paths it needs, not a folder to explore, and tell it
+that each of its steps re-reads everything it has read so far, so it runs searches that do not
+depend on each other together in one step and reads only the lines a search points to. Use
+`Explore` only for a list of places (where X is called, which files use Y); use `general-purpose`
+for anything that judges code or edits it.
+
 Every clock time you write in a note, a checkpoint or a results file comes from `date`, run in the
 same command that writes it; never type a time, and never write a placeholder such as "06:4x".
 

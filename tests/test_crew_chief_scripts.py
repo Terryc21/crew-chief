@@ -1197,6 +1197,18 @@ class BriefTests(unittest.TestCase):
                      "never set a monitor that ends one", "60 minutes", "end it only when the coordinator says so"):
             self.assertIn(must, rule, must)
 
+    def test_the_brief_tells_helpers_to_batch_independent_searches(self):
+        # 12/10/2026 subagent cost B1: 19% of subagent steps ran one small search at full context.
+        brief = " ".join((SKILL_DIR / "references" / "brief.md").read_text().split())
+        start = brief.index("Helpers: if you launch a subagent")
+        rule = brief[start:start + 600]
+        for must in ("not a folder to explore", "re-reads everything it has read so far",
+                     "together in one step", "`Explore` only for a list of places",
+                     "`general-purpose` for anything that judges code or edits it"):
+            self.assertIn(must, rule, must)
+        skill = " ".join((SKILL_DIR / "SKILL.md").read_text().split())
+        self.assertIn('**A subagent you launch yourself** gets what `references/brief.md` "Helpers:" says', skill)
+
     def test_standing_landing_approval_is_bounded(self):
         # The full rule lives in references/standing-approvals.md since SR-6 (11/30/2026).
         self.assertIn("references/standing-approvals.md", (SKILL_DIR / "SKILL.md").read_text())

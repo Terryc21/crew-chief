@@ -634,6 +634,9 @@ refuses").
   note). *Why:* on 12/01/2026 two of a side session's four turn ends in five minutes were echoes of
   the coordinator's own messages (R4-4); in the week 12/03 to 12/10/2026 about one in three
   non-READY wakes followed a coordinator message the side session did not need.
+- **A subagent you launch yourself** gets what `references/brief.md` "Helpers:" says. *Why:* in the
+  week 12/03 to 12/10/2026, 19% of subagent steps ran one small search at full context (150M
+  tokens, 2.45% of the week), each step re-reading the subagent's whole context.
 - A question from a side session: answer it only from decisions already made; otherwise handle it
   per the mode table.
 - **A side session asking for a file outside its list** (the brief sends it here before it edits
