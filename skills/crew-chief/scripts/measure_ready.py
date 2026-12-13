@@ -171,6 +171,7 @@ FINGERPRINT = re.compile(r"\*\*Fingerprint[^`\n]*`([^`]+)`")
 # references/brief.md, so the template and this list cannot drift apart.
 BRIEF_REQUIRED = [
     "If a message says you are stood down, stop",
+    "Before your first commit, claim your row from your worktree",
     "take your baseline: one get_usage reading of your own context",
     'write the note with "handoff: context"',
     "If your context is compacted, read that file first, then do the same at once",

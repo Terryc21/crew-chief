@@ -95,6 +95,12 @@ send the coordinator one line naming the file and why before editing it, and wai
 says to stop, stop at a still point. The coordinator also compares your worktree with your list
 at each check.
 
+Before your first commit, claim your row from your worktree:
+  python3 -I "<skill dir>/scripts/claim.py" claim <row id> --title "<your session title>"
+If it prints REFUSED, another running session holds the row: make no commit, send the coordinator
+its output, and wait. A NOTE naming a stopped holder's branch means its work may be there, unlanded:
+compare it with yours in your READY note. Never pass --take-over yourself.
+
 Read first: <the row's ledger entry, its design file with SHA-256 to check; for a successor, the
 row's last READY note and, for a row worked in chunks, the "Takeover summary" at the top of its
 carry-forward file <notes folder>/<row id>-CARRY.md, instead of every earlier note>. <For a row worked

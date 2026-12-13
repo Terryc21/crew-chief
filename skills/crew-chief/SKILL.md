@@ -132,6 +132,8 @@ fresh or resuming, loads none of them up front):
   landing or send one would cover, and before a chunked row starts)
 - `references/archive.md`: when a side session is finished, and archiving it (step 8, when the first
   side session finishes)
+- `references/claims.md`: item claims, one running session per row (step 2.1, a REFUSED claim from
+  a side session, and step 6 at landing)
 - `references/builds.md`: build slots, the gate, the memory-pressure abort and a disk short of space
   (step 3, on a slot exit; step 4a, when a disk is short)
 - `references/likelihood.md`: the default likelihood scale, and how a rating is written (the first
@@ -477,7 +479,9 @@ Before choosing anything, measure (never cite from memory or an earlier note):
 For each candidate row:
 1. **Check that no one else owns it.** No live session's title, worktree branch or note names it; the
    ledger row has no other owner; the review log has no live entry for it; the notes folder has no
-   READY note for it. If any holds, skip the row and say which session owns it. **Check it is not
+   READY note for it; and `python3 -I "<skill dir>/scripts/claim.py" check <row>`, run from the git
+   root, exits 0 (exit 1 names a running session that claimed the row, inside this coordinator's
+   family or not; `references/claims.md`). If any holds, skip the row and say which session owns it. **Check it is not
    already done**, by measuring, not from a note or a continuation written earlier: `git log` from the
    commit the notes name to the remote's main, searched for the row's id, and `list_sessions` for a
    live session holding it. The same two checks come before recommending any work in a repo, even
@@ -905,6 +909,9 @@ At each landing, also:
 6. **The row's chain worktrees.** Check each worktree the row's chain made with `measure_ready.py
    discard-check`, and offer those that pass for discard, holding the rest (`references/archive.md`,
    "A row's chain worktrees").
+7. **The row's claim.** Release it, quoting the user's landing words:
+   `claim.py release <row> --said "<their words>"`. A dropped row's claim is released the same way
+   on the user's word dropping it (`references/claims.md`).
 
 ### 7. Decisions
 

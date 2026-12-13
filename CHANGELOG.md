@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Item claims: one running session per row** (12/13/2026). New `scripts/claim.py` (`claim`,
+  `check`, `release`, `who`) keeps one append-only file in the repository's git common dir, so every
+  worktree sees the same claims and nothing is committed. A claim records the session, its title,
+  worktree and branch, and the Claude Code process with its start time; the holder blocks while
+  that process runs, and a stopped holder only gets its branch named. Step 2.1 runs `claim.py check`
+  before choosing a row, the brief has a side session claim its row before its first commit (a new
+  `BRIEF_REQUIRED` line), and step 6 releases the claim at landing on the user's words. A row and
+  its parts are one row (`A415` and `A415-impl`). Only the user's words move a claim to a running
+  session (`--take-over --said`). `references/claims.md` has the detail. *Why:* a coordinator
+  started a side session on three rows that a session outside its family already held, with 19
+  commits and three review rounds; titles and branches named none of the rows, so step 2.1 saw no
+  owner, and the second session replayed the same commits. User experience: before, a second
+  session duplicated or raced the first and the user found out only by asking; after, the second
+  session stops before its first commit and names the holder, and the user picks which continues.
+  Token cost: higher by about one short command per row (two lines of output), against a duplicated
+  session's whole run. Tests: `tests/test_claim.py` (12), including the replayed collision; a
+  negative control that made every holder non-blocking failed 6 of them.
+
 - **Coordinator wake-ups cost less, with nothing added for the user** (12/10/2026). Measured over
   the week 12/03 to 12/10/2026 (6,087M tokens in all), coordinator sessions used 1,765M: wake-ups
   339M (5.6% of the week), timer firings and other task notifications 236M (3.9%), messages from

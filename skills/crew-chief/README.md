@@ -160,6 +160,7 @@ decision for you, and never ends a process it did not start.
 | `scripts/measure_ready.py` | Re-measures what a side session's report claims, fingerprints its worktree, checks running rows' file sets, checks a brief against the template and the project's test rules before it starts, checks a carry-forward file's takeover summary, finds typed placeholder times in a run-state file, fails an empty patch, and compares a landing commit with its recorded patch before the push |
 | `scripts/timer_check.py` | Runs the coordinator's timer checks in one command, including slots held past their estimate |
 | `scripts/break_check.py` | Runs a break-the-fix check the same way every time, with two attempts per check |
+| `scripts/claim.py` | Item claims: one running session per row, shared by every worktree of the repository |
 | `scripts/find_config.py` | Finds the project config, under its current name or the one used before 1.0.2 |
 | `hooks/suggest_crew_chief.py` | Suggests typing `/crew-chief` when a prompt describes this pattern |
 | `hooks/compaction_state.py` | Optional: keeps a run's state file through a compaction (README, "Optional compaction hook") |
