@@ -347,7 +347,7 @@ Other skills from the same author, each in its own repository.
 
 ## Author
 
-Terry Nyberg, [Coffee & Code LLC](https://stuffolio.app/). If Crew Chief has caught a bad
+Terry Nyberg, [Dark Roast Coding LLC](https://darkroastcoding.com/). If Crew Chief has caught a bad
 report before it reached your ledger, [a coffee](https://buymeacoffee.com/stuffolio) is appreciated.
 Issue reports about what worked or didn't are more useful.
 
