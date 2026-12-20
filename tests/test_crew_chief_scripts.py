@@ -2407,10 +2407,128 @@ class BreakCheckTests(unittest.TestCase):
         self.assertIn("is running on", r.stderr)
         self.assertFalse(self.attempts.exists())
 
+    # 12/20/2026: a consuming project's trial built as a quoted prefix plus an unquoted
+    # `-only-testing:…/<test>()` was a shell syntax error (exit 2) in 5 of 5 controls, and each
+    # was counted as the break being caught.
+    def test_a_trial_the_shell_cannot_parse_is_refused_before_anything_changes(self):
+        r = self.bc("c", "--find", "return 1", "--replace", "return 2",
+                    "--trial", "echo '-only-testing:Tests/Suite'/test()")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--trial refused", r.stderr)
+        self.assertNotIn("caught", r.stderr)
+        self.assertNotIn("trial: running", r.stderr)
+        self.assertEqual(self.file.read_bytes(), self.before)
+        self.assertFalse(self.attempts.exists())
+
+    def test_a_check_the_shell_cannot_parse_is_refused(self):
+        r = self.bc("c", "--find", "return 1", "--replace", "return 2", check="false (")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--check refused", r.stderr)
+        self.assertFalse(self.attempts.exists())
+
+    def test_a_trial_the_shell_cannot_find_is_not_run_not_caught(self):
+        r = self.bc("c", "--find", "return 1", "--replace", "return 2",
+                    "--trial", "no-such-test-runner-e685 --only one")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertNotIn("check: running", r.stderr)
+        self.assertIn("command not found", r.stderr)
+        self.assertEqual(self.results(), ["not-run"])
+        self.assertEqual(self.file.read_bytes(), self.before)
+        out = subprocess.run([PY, "-I", str(BREAK), "status", "--attempts", str(self.attempts)],
+                             capture_output=True, text=True).stdout
+        self.assertIn("c: 0 failed of 2 allowed", out)
+
+    def test_a_build_the_shell_cannot_find_is_not_run_not_malformed(self):
+        r = self.bc("c", "--find", "return 1", "--replace", "return 2",
+                    "--build", "no-such-compiler-e685")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(self.results(), ["not-run"])
+
+    # A result bundle is the positive signal: the trial or check is a catch only if its bundle was
+    # written by this run and records a failed test. A stand-in for xcresulttool prints the
+    # bundle's summary.json.
+    def bundle_env(self):
+        tool = self.dir / "fake-xcresulttool"
+        tool.write_text(f"#!{PY}\nimport sys,pathlib\n"
+                        "p=sys.argv[sys.argv.index('--path')+1]\n"
+                        "f=pathlib.Path(p)/'summary.json'\n"
+                        "sys.exit(1) if not f.exists() else print(f.read_text())\n")
+        tool.chmod(0o755)
+        return dict(QUICK_MIN, BREAK_CHECK_XCRESULTTOOL=str(tool))
+
+    def bundle_cmd(self, failed, passed, code):
+        b = self.dir / "out" / "r.xcresult"
+        summary = json.dumps({"failedTests": failed, "passedTests": passed, "expectedFailures": 0})
+        return b, (f": -resultBundlePath '{b}'; mkdir -p '{b}' && "
+                   f"printf '%s' '{summary}' > '{b}/summary.json'; exit {code}")
+
+    def bc_env(self, env, *args, check=None):
+        argv = [PY, "-I", str(BREAK), "run", "--id", "c", "--attempts", str(self.attempts),
+                "--file", str(self.file), "--lock-dir", str(self.dir / "locks"),
+                "--find", "return 1", "--replace", "return 2", "--check", check or self.TEST, *args]
+        return subprocess.run(argv, capture_output=True, text=True, timeout=120, cwd=self.dir, env=env)
+
+    def last(self):
+        return json.loads(self.attempts.read_text().splitlines()[-1])
+
+    def test_a_failing_trial_with_a_failed_test_in_its_bundle_is_a_catch(self):
+        _, trial = self.bundle_cmd(1, 0, 65)
+        r = self.bc_env(self.bundle_env(), "--trial", trial)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.last()["trial_bundle"]["failed"], 1)
+        self.assertEqual(self.last()["trial_evidence"], "result bundle")
+        self.assertEqual(self.last()["check_evidence"], "exit code")
+
+    def test_a_failing_trial_that_wrote_no_bundle_is_not_run(self):
+        b = self.dir / "out" / "r.xcresult"
+        r = self.bc_env(self.bundle_env(), "--trial", f"xcodebuild_stub -resultBundlePath '{b}'; exit 65")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertNotIn("check: running", r.stderr)
+        self.assertEqual(self.results(), ["not-run"])
+        self.assertIn("wrote no new result bundle", self.last()["detail"])
+
+    def test_an_old_bundle_left_in_place_is_not_proof(self):
+        b, trial = self.bundle_cmd(1, 0, 65)
+        b.mkdir(parents=True)
+        (b / "summary.json").write_text(json.dumps({"failedTests": 3, "passedTests": 0}))
+        old = time.time() - 600
+        os.utime(b, (old, old))
+        r = self.bc_env(self.bundle_env(), "--trial", f": -resultBundlePath '{b}'; exit 65")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(self.results(), ["not-run"])
+        self.assertIn("older bundle", self.last()["detail"])
+
+    def test_a_trial_that_ran_zero_tests_is_not_run_whatever_its_exit(self):
+        for code in (65, 0):
+            with self.subTest(code=code):
+                self.attempts.unlink(missing_ok=True)
+                b, trial = self.bundle_cmd(0, 0, code)
+                if b.exists():
+                    import shutil
+                    shutil.rmtree(b)
+                r = self.bc_env(self.bundle_env(), "--trial", trial)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertEqual(self.results(), ["not-run"])
+                self.assertIn("ran zero tests", self.last()["detail"])
+
+    def test_a_failing_trial_whose_bundle_has_no_failed_test_is_not_run(self):
+        _, trial = self.bundle_cmd(0, 4, 65)
+        r = self.bc_env(self.bundle_env(), "--trial", trial)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(self.results(), ["not-run"])
+        self.assertIn("no failed test", self.last()["detail"])
+
+    def test_a_relative_bundle_path_is_named_and_judged_by_exit_code(self):
+        r = self.bc_env(self.bundle_env(), "--trial", ": -resultBundlePath r.xcresult; exit 65")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("not an absolute path", r.stderr)
+        self.assertIn("judged by exit code alone", r.stderr)
+
     def test_the_brief_tells_side_sessions_to_use_it(self):
         brief = (SKILL_DIR / "references" / "brief.md").read_text()
         self.assertIn("break_check.py", brief)
         self.assertIn("never repair it a third time", brief)
+        self.assertIn("-resultBundlePath", brief)
 
 
 class BriefScopeTests(unittest.TestCase):

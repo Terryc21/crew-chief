@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+- **break_check: a trial or check that never ran is not a catch** (12/20/2026). A consuming
+  project's side session built each `--trial` as a quoted prefix with `-only-testing:…/<test>()`
+  appended unquoted; `/bin/sh` failed on the `(` with exit 2 in 5 of 5 controls, and break_check
+  read every non-zero exit as the break being caught. The full `--check` runs did run and fail
+  correctly, so no landed result was wrong, but the trial gave no evidence. Changes, all in
+  `scripts/break_check.py`:
+  - Every command given (`--build`, `--trial`, `--check`) is parsed with `sh -n` first; one the
+    shell cannot parse is refused with exit 2 before the break is applied, the way a bad `--patch`
+    already is. Nothing changes and no attempt is recorded.
+  - Exit 126 or 127 (the shell could not start the command) is `not-run`, at any step. A build
+    command that was not found was counted as a malformed break against the budget; it is not now.
+  - A positive signal when there is one: a command that gives xcodebuild an absolute
+    `-resultBundlePath` is a catch only if that bundle was written by this run and records at least
+    one failed test (read with `xcresulttool get test-results summary`). No new bundle (including an
+    older one left at the path, which xcodebuild will not overwrite), zero tests run, or no failed
+    test is `not-run`. Zero tests with exit 0 is `not-run`, not `passed-broken`. An unreadable
+    bundle falls back to the exit code and says so.
+  - Records name their evidence: `<step>_evidence` is `"result bundle"` or `"exit code"`, and
+    `<step>_bundle` holds the path and counts. The result values are unchanged (`not-run` already
+    meant "nothing tested; not a catch and not counted against the budget"), so `status` and the
+    budget read old and new records alike; the final line now names why a run was not run, and a
+    catch judged by exit code alone says so.
+  - The brief tells side sessions to quote each argument whole and to give each xcodebuild trial
+    and check its own absolute `-resultBundlePath`.
+  User experience: before, a negative control whose trial never ran printed "caught", and a session
+  or coordinator reading only the result line took a fast test's proof that did not exist; after, a
+  command the shell cannot parse is stopped before the build with the quoting to use, and one that
+  never ran its tests says "not-run" and why, so a "caught" means a test failed. Likelihood: Likely
+  (reproduced in 5 of 5 controls on 12/20/2026, in a consuming project's side session) for the
+  quoting route; Rare, mine, reasoned, for a command not found or a run with zero tests. Token cost:
+  slightly higher, about 70 tokens in each side session's brief and one stderr line per step that
+  has a bundle; a refused command saves a wasted build and a rerun. Tests: 10 new in
+  `BreakCheckTests` (27 in the class); a negative control that put back the old script failed all
+  10.
+
 - **Item claims: one running session per row** (12/13/2026). New `scripts/claim.py` (`claim`,
   `check`, `release`, `who`) keeps one append-only file in the repository's git common dir, so every
   worktree sees the same claims and nothing is committed. A claim records the session, its title,

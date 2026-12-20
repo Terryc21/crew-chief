@@ -220,6 +220,10 @@ Run every break-the-fix check (a negative control) with break_check.py, never a 
   python3 -I "<skill dir>/scripts/break_check.py" run --id <check name> --attempts "<notes folder>/<short name>-attempts.jsonl" --file <the file to break> --find <exact text> --replace <broken text> --build <compile-only command> --trial <one test that should catch it> --check <the run that should catch it> --expect-minutes <your estimate> --slot-config "<absolute path of the project config>" --label "<short name>" --kind <platform>-test
 It applies the break only if the text matches exactly once, builds before testing, runs the one-test
 trial before the longer check, limits each run, and always restores the file and checks its hash.
+Quote each argument whole ('-only-testing:Target/Class/test()', parentheses inside the quotes): a
+command the shell cannot parse is refused, and one it cannot start counts as not run, never caught.
+Give each xcodebuild trial and check its own absolute -resultBundlePath, a new path each run: the
+script then counts it as caught only when that bundle records a failed test.
 Each check gets two attempts. An attempt fails when the break does not apply or build, a run times
 out, or a run passes with the fix broken. After the second failed attempt the script runs nothing
 (exit 79): carry the check forward as an open item in your READY note,

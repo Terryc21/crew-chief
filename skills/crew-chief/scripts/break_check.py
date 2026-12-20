@@ -20,6 +20,10 @@ script does the steps in a fixed order and stops where an attempt has already fa
               nothing and exit 80, naming the kept original
   1. budget   two failed attempts already recorded for this --id: run nothing, exit 79. Carry the
               check forward as an open item in the READY note; never repair it a third time
+  1b. parse   every command given (--build, --trial, --check) must parse in /bin/sh (`sh -n`); one
+              that does not is refused with exit 2 before anything changes (12/20/2026: a
+              test id's `()` left outside the quoting made every trial a shell syntax error, exit 2,
+              which was counted as the break being caught)
   2. apply    hash --file, keep a copy in the pending folder, apply the break: --find must match
               exactly once (a malformed break fails here, before any build), or --patch must name
               --file and no other path (`git apply --numstat`, inside a git checkout only); the
@@ -30,6 +34,14 @@ script does the steps in a fixed order and stops where an attempt has already fa
               (not pass, not time out) before the longer --check runs
   5. check    --check: the run that should catch the break; it must fail (any exit except 0 and
               the time-out code)
+
+A failing trial or check counts as a catch only if its command actually ran. Exit 126 or 127 means
+the shell could not start it (not executable, command not found): not-run. When the command gives
+xcodebuild an absolute -resultBundlePath, the bundle is the proof: a failing run is a catch only if
+that bundle was written by this run and records at least one failed test. No new bundle, zero tests
+run, or no failed test is not-run; a run that exits 0 having run zero tests is not-run too, not
+passed-broken. Without a bundle path the exit code is all there is, and the record says so
+(<step>_evidence "exit code"); with one it holds the counts (<step>_bundle).
   6. restore  always, also on an error or a signal: the copy goes back and its hash is compared
               with the hash from step 2. A restore that does not match exits 80: stop and tell the
               coordinator, the worktree is not as it was (the original stays in the pending folder)
@@ -50,8 +62,10 @@ file's hash before and after). `status` prints them. Results:
   passed-broken   a run passed with the fix broken: the test does not catch the break (exit 1)
   timed-out       a run passed its time limit (exit 1)
   malformed       the break did not apply or did not build (exit 1)
-  not-run         the slot was not taken or the gate never passed (exit 1; not counted against
-                  the budget, since nothing was tested)
+  not-run         nothing was tested: the slot was not taken, the gate never passed, or the
+                  command itself did not run its tests (exit 126/127, or its result bundle shows
+                  none ran or none failed; "detail" says which). Exit 1; never a catch, and not
+                  counted against the budget
   killed          a run that never finished, found and restored by the next run (counted)
 
 Exit codes: 0 caught; 1 a failed attempt; 79 budget spent, nothing run; 80 restore failed; 2 usage
@@ -62,11 +76,13 @@ import datetime
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SLOT = os.path.join(HERE, "build_slot.py")
@@ -76,6 +92,9 @@ TIMED_OUT = 78
 NOT_RUN = {75, 77}
 BUDGET_SPENT = 79
 RESTORE_FAILED = 80
+SHELL_COULD_NOT_RUN = {126: "not executable", 127: "command not found"}
+# Tests point this at a stand-in; the default reads a real bundle.
+XCRESULTTOOL = os.environ.get("BREAK_CHECK_XCRESULTTOOL") or "xcrun xcresulttool"
 
 
 def say(msg):
@@ -244,6 +263,102 @@ def apply_break(a, path):
     return None
 
 
+def unparsable(shell_cmd):
+    """Return why /bin/sh cannot parse the command, or None if it can (sh -n runs nothing)."""
+    r = subprocess.run(["/bin/sh", "-n", "-c", shell_cmd], capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    return (r.stderr or r.stdout).strip().replace("\n", " | ")[:300] or f"sh -n exit {r.returncode}"
+
+
+def bundle_path(shell_cmd):
+    """The command's -resultBundlePath, as (path, None), or (None, why it is not read)."""
+    try:
+        lex = shlex.shlex(shell_cmd, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        words = list(lex)
+    except ValueError:
+        return None, None
+    found = []
+    for i, w in enumerate(words):
+        if w.lstrip("-") == "resultBundlePath" and i + 1 < len(words):
+            found.append(words[i + 1])
+        elif w.lstrip("-").startswith("resultBundlePath="):
+            found.append(w.split("=", 1)[1])
+    if not found:
+        return None, None
+    if len(set(found)) > 1:
+        return None, f"more than one -resultBundlePath ({', '.join(found)}); none is read"
+    path = found[0]
+    if "$" in path or not os.path.isabs(path):
+        return None, f"-resultBundlePath {path} is not an absolute path; it is not read"
+    return path, None
+
+
+def bundle_mtime(path):
+    times = []
+    for p in (path, os.path.join(path, "Info.plist")):
+        try:
+            times.append(os.path.getmtime(p))
+        except OSError:
+            pass
+    return max(times) if times else None
+
+
+def read_bundle(path):
+    """(failed, ran) from the bundle's test summary, or None if it cannot be read."""
+    try:
+        r = subprocess.run(shlex.split(XCRESULTTOOL) + ["get", "test-results", "summary", "--path",
+                                                        path, "--compact"],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            return None
+        d = json.loads(r.stdout)
+        failed = int(d.get("failedTests") or 0)
+        ran = failed + sum(int(d.get(k) or 0) for k in ("passedTests", "expectedFailures"))
+        return failed, ran
+    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
+        return None
+
+
+def judge_tests(entry, step, code, bundle, started, before_mtime):
+    """For a trial or check that exited `code` (not a slot or time-out code), return
+    "not-run", "passed-broken" or None (a catch), recording the evidence in entry."""
+    path, why = bundle
+    if path is None:
+        if why:
+            say(f"{step}: {why}")
+        entry[f"{step}_evidence"] = "exit code"
+        return "passed-broken" if code == 0 else None
+    mtime = bundle_mtime(path)
+    if mtime is None or (before_mtime is not None and mtime <= before_mtime) or mtime < started - 2:
+        entry[f"{step}_bundle"] = {"path": path, "written": False}
+        entry["detail"] = (f"the {step} wrote no new result bundle at {path} (exit {code}): its tests "
+                           "did not run" + (" (an older bundle was there; xcodebuild will not "
+                                            "overwrite one)" if before_mtime is not None else ""))
+        return "not-run"
+    counts = read_bundle(path)
+    if counts is None:
+        say(f"{step}: the result bundle at {path} could not be read; judged by the exit code alone")
+        entry[f"{step}_bundle"] = {"path": path, "readable": False}
+        entry[f"{step}_evidence"] = "exit code"
+        return "passed-broken" if code == 0 else None
+    failed, ran = counts
+    entry[f"{step}_bundle"] = {"path": path, "failed": failed, "ran": ran}
+    entry[f"{step}_evidence"] = "result bundle"
+    say(f"{step}: the result bundle records {failed} failed of {ran} run")
+    if ran == 0:
+        entry["detail"] = f"the {step} ran zero tests (exit {code}; bundle {path})"
+        return "not-run"
+    if code == 0 and failed == 0:
+        return "passed-broken"
+    if failed == 0:
+        entry["detail"] = (f"the {step} exited {code}, but its result bundle records no failed test: "
+                           "the failure was not a test catching the break")
+        return "not-run"
+    return None
+
+
 def slot_cmd(a, label, minutes, shell_cmd, expect=True):
     argv = [sys.executable, "-I", SLOT, "run", "--label", label]
     if a.slot_config:
@@ -276,6 +391,13 @@ def run(a):
     if not os.path.isfile(path):
         say(f"no such file: {path}")
         return 2
+    for name, cmd in (("build", a.build), ("trial", a.trial), ("check", a.check)):
+        why = unparsable(cmd) if cmd else None
+        if why:
+            say(f"--{name} refused, nothing changed: /bin/sh cannot parse it, so it would never run "
+                f"({why}). Quote each argument whole, for example "
+                f"'-only-testing:Target/Class/test()' with the parentheses inside the quotes")
+            return 2
     stop = recover(a, path)
     if stop is not None:
         return stop
@@ -324,18 +446,25 @@ def run(a):
                 if not cmd:
                     continue
                 step = name
+                bundle = bundle_path(cmd) if name != "build" else (None, None)
+                before_mtime = bundle_mtime(bundle[0]) if bundle[0] else None
+                started = time.time()
                 code = run_step(a, name, minutes, cmd)
                 entry[f"{name}_exit"] = code
                 if code in NOT_RUN:
                     result = "not-run"
                 elif code == TIMED_OUT:
                     result = "timed-out"
+                elif code in SHELL_COULD_NOT_RUN:
+                    result = "not-run"
+                    entry["detail"] = (f"the shell could not run the {name} command (exit {code}: "
+                                       f"{SHELL_COULD_NOT_RUN[code]})")
                 elif name == "build":
                     if code != 0:
                         result = "malformed"
                         entry["detail"] = "the break does not build"
-                elif code == 0:
-                    result = "passed-broken"
+                else:
+                    result = judge_tests(entry, name, code, bundle, started, before_mtime)
                 if result:
                     break
             if result is None:
@@ -360,9 +489,15 @@ def run(a):
     say(f"restored {path} (hash {before[:16]}... matches)")
     left = BUDGET - len(failed_attempts(read_attempts(a.attempts), a.id))
     if result == "caught":
-        say(f"caught: the check failed with the fix broken, as it should")
+        by_code = [n for n in ("trial", "check") if entry.get(f"{n}_evidence") == "exit code"]
+        say(f"caught: the check failed with the fix broken, as it should"
+            + (f" (the {' and '.join(by_code)} judged by exit code alone: no result bundle read)"
+               if by_code else ""))
         return 0
     say(f"{result} at step {step}"
+        + (f": {entry['detail']}" if entry.get("detail") else "")
+        + ("; nothing was tested: not a catch, and not counted against the budget"
+           if result == "not-run" else "")
         + (f"; {left} attempt(s) left for {a.id}" if result in FAILED and left > 0 else "")
         + ("; budget spent: carry it forward as an open item" if result in FAILED and left <= 0 else ""))
     return 1
