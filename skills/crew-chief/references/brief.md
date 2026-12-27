@@ -21,7 +21,7 @@ Row <row id>: <one sentence: what done looks like>.
 
 Your short name: <short name>, the part of your session title that the side-session title pattern
 (<session_title_pattern>) fills in, e.g. "5g" in "MyApp 5g". Use it in your READY note's file
-name, your build-slot label and your simulator's name.
+name, your build-slot label and, if the project has no shared simulators, your simulator's name.
 
 Your coordinator: <coordinator title>, id <coordinator id: the coordinator's own id from
 get_session("self"), never the id inside the notes folder's path, which can belong to an earlier
@@ -250,8 +250,10 @@ with python3 -I "<skill dir>/scripts/measure_ready.py" discard-check. Skip each 
 check, do the rest, and name each skipped one and why, in your reply and in your READY note. The
 user's word approves the step, not skipping the checks.
 
-Simulators: use one, named after your short name, and shut it down when you write your
-READY note. The coordinator may ask you to shut it down sooner when too many are booted.
+Simulators: <if project_rules or the project's instructions name shared simulators, copy that rule
+here in place of this paragraph, and create none.> Otherwise use one, named after your short name.
+Shut it down when you write your READY note, and delete it when the coordinator says your work has
+landed or was dropped. The coordinator may ask you to shut it down sooner when too many are booted.
 
 Never: <copy SKILL.md's shared Never list verbatim, and only that list; never the coordinator-only
 one, which forbids the work this brief assigns>. Also never edit any ledger or review log: the

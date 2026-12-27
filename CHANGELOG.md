@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Brief: use a project's shared simulators, and delete your own** (12/27/2026). The brief told
+  every side session to use one simulator named after itself and to shut it down at READY. Nothing
+  told it to delete the simulator, so each one stayed on the disk after its session ended. The
+  brief now has the coordinator copy the project's shared-simulator rule in place of that paragraph
+  when the project has one, and otherwise has the side session delete its own simulator once its
+  work has landed or was dropped. Changed: `skills/crew-chief/references/brief.md`.
+  User experience: before, the disk filled a few gigabytes per session and someone had to work out
+  which simulators were safe to delete; after, a project with shared simulators gets no new ones,
+  and in any other project they go when the work does. Likelihood: Probable (every time) for a
+  project whose side sessions test on simulators, measured in a consuming project on 12/26/2026
+  (five leftover simulators, 29 GB). Token cost: about 60 tokens more in each brief, no new step or
+  wake. Tests: none added; this is wording in a template.
+
 - **break_check: a trial or check that never ran is not a catch** (12/20/2026). A consuming
   project's side session built each `--trial` as a quoted prefix with `-only-testing:…/<test>()`
   appended unquoted; `/bin/sh` failed on the `(` with exit 2 in 5 of 5 controls, and break_check
