@@ -2,7 +2,7 @@
 """Run one build or test command inside a shared build slot, so parallel side sessions take turns.
 
   build_slot.py run [--config CFG] [--lock-dir DIR] [--slots N] [--wait-minutes M] [--label TEXT] [--kind K]
-                    [--expect-minutes E [--max-minutes M]] [--log FILE]
+                    [--expect-minutes E [--max-minutes M]] [--log FILE] [--code DIR]
                     [--gate SHELL_CMD] [--abort-at-pressure-level N [--abort-after-seconds S]
                     [--abort-grace-seconds S]] -- COMMAND [ARG...]
   build_slot.py status [--config CFG] [--lock-dir DIR] [--json]  (slots, then waiters in turn order)
@@ -79,6 +79,18 @@ leaves no record. `waits` prints the last N records (default 20), one per line, 
 ahead at the ask and the slot taken. A record that cannot be written is
 reported on stderr and never stops a build.
 
+Code fingerprints (12/28/2026). Each record also says which code the run was for, so a later reader
+can count runs whose code changed while they waited (code_ask differs from code_start), whose result
+was out of date when it arrived (code_start differs from code_end), and that ran on code already
+built or tested (one code_start in two records, in any worktree). A fingerprint is a hash of every
+file git would commit in the checkout, uncommitted and new files included, Markdown and ignored
+files left out: a note or a ledger edit does not change what is built. code_dir names the checkout:
+--code, else the command's -project, -workspace or --package-path, else the current folder. It is
+read through a temporary index and object folder, so the repository is never written to. It never
+stops or fails a run: outside git, or past FINGERPRINT_SECONDS, the value is null, code_unread says
+why, and that run does not try again. code_end is left out when a signal ended the run, so the
+record is still written before the process is killed.
+
 Test hooks (environment): BUILD_SLOT_POLL_SECONDS (default 10), BUILD_SLOT_GATE_RETRY_SECONDS (30),
 BUILD_SLOT_WATCH_SECONDS (15), BUILD_SLOT_PRESSURE_CMD (a shell command printing the level),
 BUILD_SLOT_MINUTE_SECONDS (60: the length of one "minute" for --expect-minutes and --max-minutes).
@@ -86,11 +98,14 @@ The lock folder must be on a local disk: flock is not reliable on network filesy
 """
 import argparse
 import fcntl
+import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 WAIT_TIMEOUT = 75
@@ -109,6 +124,8 @@ POLL_SECONDS = float(os.environ.get("BUILD_SLOT_POLL_SECONDS", "10"))
 GATE_RETRY_SECONDS = float(os.environ.get("BUILD_SLOT_GATE_RETRY_SECONDS", "30"))
 WATCH_SECONDS = float(os.environ.get("BUILD_SLOT_WATCH_SECONDS", "15"))
 MINUTE = float(os.environ.get("BUILD_SLOT_MINUTE_SECONDS", "60"))
+FINGERPRINT_SECONDS = 10  # past this the value is null, and the run does not try again
+CODE_FLAGS = ("-project", "-workspace", "--package-path")
 
 DEFAULTS = {"lock_dir": "~/.claude/orchestrator-locks", "slots": 1, "wait_minutes": 60.0,
             "gate": "", "abort_at_pressure_level": 0, "abort_after_seconds": 60.0,
@@ -347,6 +364,51 @@ def log_wait(lock_dir, record):
         say(f"could not record the wait: {e}")
 
 
+def code_folder(given, command):
+    """The folder whose checkout this run builds: --code, else what the command names, else here."""
+    if given:
+        return os.path.abspath(os.path.expanduser(given))
+    for flag, value in zip(command, command[1:]):
+        if flag in CODE_FLAGS:
+            path = os.path.abspath(value)
+            return path if flag == "--package-path" else os.path.dirname(path)
+    return os.getcwd()
+
+
+def fingerprint(folder):
+    """(hash of the checkout's code, None), or (None, why it could not be read). Reads only: git
+    works on a copy of the index, and new objects go to a temporary folder."""
+    deadline = time.time() + FINGERPRINT_SECONDS
+
+    def git(*args, env=None):
+        r = subprocess.run(["git", "--no-optional-locks", "-C", folder, *args], capture_output=True, env=env,
+                           stdin=subprocess.DEVNULL, timeout=max(deadline - time.time(), 0.1))
+        if r.returncode:
+            raise OSError((r.stderr.decode(errors="replace").strip().splitlines() or ["git failed"])[-1][:160])
+        return r.stdout
+
+    try:
+        top, index, objects = git("rev-parse", "--path-format=absolute", "--show-toplevel", "--git-path", "index",
+                                  "--git-path", "objects").decode().splitlines()
+        with tempfile.TemporaryDirectory(prefix="build-slot-") as tmp:
+            env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"),
+                       GIT_OBJECT_DIRECTORY=os.path.join(tmp, "objects"),
+                       GIT_ALTERNATE_OBJECT_DIRECTORIES=objects)
+            os.mkdir(env["GIT_OBJECT_DIRECTORY"])
+            if os.path.exists(index):
+                # copy2 keeps the index's time: git needs it to notice a file edited in the same second
+                # as the last git add.
+                shutil.copy2(index, env["GIT_INDEX_FILE"])
+            git("-C", top, "add", "-A", "--", ".", ":(exclude,icase)*.md", env=env)
+            files = git("-C", top, "ls-files", "-s", "-z", env=env).split(b"\0")
+        code = [f for f in files if f and not f.lower().endswith(b".md")]
+        return hashlib.sha256(b"\0".join(code)).hexdigest()[:16], None
+    except subprocess.TimeoutExpired:
+        return None, f"git took longer than {FINGERPRINT_SECONDS} s"
+    except (OSError, ValueError) as e:
+        return None, str(e)
+
+
 # sysctl lives in /usr/sbin, which a side session's PATH may lack; the bare name raised ENOENT and
 # the build ran without the abort watch (11/29/2026, finding 21).
 SYSCTL = "/usr/sbin/sysctl" if os.path.exists("/usr/sbin/sysctl") else "sysctl"
@@ -486,6 +548,13 @@ def run(args):
                if rec["gate_fails"] else ""))
         log_wait(opts["lock_dir"], rec)
 
+    folder = code_folder(args.code, args.command)
+
+    def note_code(when):
+        rec["code_" + when], why = (None, None) if "code_unread" in rec else fingerprint(folder)
+        if why:
+            rec["code_unread"] = why
+
     os.makedirs(opts["lock_dir"], exist_ok=True)
 
     def interrupt_wait(signum, _frame):
@@ -497,6 +566,8 @@ def run(args):
     try:
         ticket = enqueue(opts["lock_dir"], args.label, asked_text)
         rec["ahead_at_ask"] = ahead_of(opts["lock_dir"], ticket)
+        rec["code_dir"] = folder
+        note_code("ask")
         while True:
             fd, slot_no, waited = acquire(opts["lock_dir"], opts["slots"], deadline, args.label, ticket,
                                           args.kind)
@@ -531,6 +602,7 @@ def run(args):
                 return WAIT_TIMEOUT
             time.sleep(GATE_RETRY_SECONDS)
             rec["gate_wait_s"] += time.time() - gate_started
+        note_code("start")
     except Interrupted as e:
         # Finding 28 / R1-c (11/30/2026): an interrupted run left no record, so slot answers
         # undercounted. A held slot (fd) is a kernel lock and goes with this process.
@@ -582,7 +654,10 @@ def run(args):
         code = 128 - code if code < 0 else code
         outcome = stopped or ("interrupted" if stopped_by else "ran")
         extra = {"signal": stopped_by[0]} if stopped_by and not stopped else {}
-        finish(outcome, exit=code, build_s=round(time.time() - build_started, 1), **extra)
+        build_s = round(time.time() - build_started, 1)
+        if not stopped_by:
+            note_code("end")
+        finish(outcome, exit=code, build_s=build_s, **extra)
         return code
     finally:
         release(fd)
@@ -711,6 +786,18 @@ def status(args):
     return 0
 
 
+def code_note(r):
+    """What the fingerprints say about one record; nothing for a record made before they existed."""
+    if not r.get("code_start"):
+        return ""
+    out = f" code={r['code_start'][:8]}"
+    if r.get("code_ask") and r["code_ask"] != r["code_start"]:
+        out += " changed-while-waiting"
+    if r.get("code_end") and r["code_end"] != r["code_start"]:
+        out += " changed-while-running"
+    return out
+
+
 def waits(args):
     try:
         opts = options(args)
@@ -736,7 +823,8 @@ def waits(args):
               + (f" gate_unmeasured={r['gate_unmeasured']!r}" if r.get("gate_unmeasured") else "")
               + (f" expect={r['expect_min']:g}min" if r.get("expect_min") else "")
               + (f" limit={r['max_min']:g}min" if r.get("max_min") else "")
-              + (f" signal={r['signal']}" if r.get("signal") else ""))
+              + (f" signal={r['signal']}" if r.get("signal") else "")
+              + code_note(r))
     return 0
 
 
@@ -763,6 +851,8 @@ def main():
                    help="stop the command after this long (exit 78, \"timed out\"); 0 turns the "
                    "limit off. Default: overrun_factor x --expect-minutes, or none")
     r.add_argument("--log", help="the file the command writes, so a reader sees its last write")
+    r.add_argument("--code", help="a folder in the checkout this run builds, for the code fingerprint in "
+                   "its record; default: the command's -project, -workspace or --package-path, else here")
     r.add_argument("--gate", help="shell command that must exit 0 after a slot is taken; prefer "
                    "--config with builds.gate_command, which needs no quoting")
     r.add_argument("--abort-at-pressure-level", type=int,

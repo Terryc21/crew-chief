@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **build_slot: each record says which code the run was for** (12/28/2026). The waits record held
+  times and outcomes but nothing about the code, so "was this run out of date when it started?" and
+  "did we already test exactly this?" could only be estimated from transcripts. Each record now has
+  `code_dir` and a fingerprint of the checkout when the run asked, started and ended (`code_ask`,
+  `code_start`, `code_end`): a hash of every file git would commit, uncommitted and new files
+  included, Markdown and ignored files left out. `build_slot.py waits` adds `code=`, and
+  `changed-while-waiting` or `changed-while-running` when they differ. It reads through a temporary
+  index and object folder, so the repository is never written to, and it never stops or fails a run:
+  outside git, or past 10 seconds, the value is null and `code_unread` says why. New option `--code
+  DIR` for a wrapper script whose command does not name its project.
+  User experience: no change to how builds run (under 0.2 s for each reading, measured on a
+  2,392-file project); a later report can count wasted runs instead of estimating them. Likelihood:
+  n/a (a measurement, not a defect). Token cost: none; no text in SKILL.md, a brief or a script's
+  normal output. Tests: 8 added.
+
 - **Brief: use a project's shared simulators, and delete your own** (12/27/2026). The brief told
   every side session to use one simulator named after itself and to shut it down at READY. Nothing
   told it to delete the simulator, so each one stayed on the disk after its session ended. The

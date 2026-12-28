@@ -439,6 +439,139 @@ class SlotTests(unittest.TestCase):
         self.assertNotIn("held", st)
 
 
+class CodeFingerprintTests(unittest.TestCase):
+    """Which code a run was for, written in its waits record (12/28/2026)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(os.path.realpath(self.tmp.name))
+        self.locks = self.dir / "locks"
+        self.repo = self.dir / "a repo"
+        self.repo.mkdir()
+        self.git("init", "-q")
+        (self.repo / "App.swift").write_text("one\n")
+        (self.repo / "NOTES.md").write_text("note\n")
+        (self.repo / ".gitignore").write_text("build/\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), *args], env=GIT_ENV, check=True,
+                              capture_output=True, text=True).stdout
+
+    def argv(self, *args, cmd):
+        return [PY, "-I", str(SLOT), "run", "--lock-dir", str(self.locks), "--wait-minutes", "0.5",
+                *args, "--", *cmd]
+
+    def run_slot(self, *args, cmd=("true",), cwd=None):
+        r = subprocess.run(self.argv(*args, cmd=cmd), env=FAST, cwd=cwd or self.repo,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return self.records()[-1]
+
+    def records(self):
+        return [json.loads(x) for x in (self.locks / "waits.jsonl").read_text().splitlines()]
+
+    def test_unchanged_code_has_one_fingerprint_and_the_repository_is_not_touched(self):
+        (self.repo / "New.swift").write_text("new\n")
+        (self.repo / "App.swift").write_text("edited\n")
+        before = (self.git("status", "--porcelain"), (self.repo / ".git/index").read_bytes(),
+                  self.git("count-objects", "-v"))
+        rec = self.run_slot()
+        self.assertRegex(rec["code_ask"], r"^[0-9a-f]{16}$")
+        self.assertEqual((rec["code_ask"], rec["code_start"]), (rec["code_start"], rec["code_end"]))
+        self.assertEqual(rec["code_dir"], str(self.repo))
+        self.assertNotIn("code_unread", rec)
+        after = (self.git("status", "--porcelain"), (self.repo / ".git/index").read_bytes(),
+                 self.git("count-objects", "-v"))
+        self.assertEqual(before, after)
+
+    def test_edits_new_files_and_deletions_count_but_notes_and_ignored_files_do_not(self):
+        base = self.run_slot()["code_start"]
+        (self.repo / "NOTES.md").write_text("changed\n")
+        (self.repo / "Other.MD").write_text("new note\n")
+        (self.repo / "build").mkdir()
+        (self.repo / "build" / "log").write_text("x")
+        self.assertEqual(self.run_slot()["code_start"], base)
+        seen = {base}
+        for change in (lambda: (self.repo / "App.swift").write_text("two\n"),
+                       lambda: (self.repo / "New.swift").write_text("new\n"),
+                       lambda: (self.repo / "App.swift").unlink()):
+            change()
+            seen.add(self.run_slot()["code_start"])
+        self.assertEqual(len(seen), 4)
+
+    def test_an_edit_of_the_same_size_in_the_same_second_as_the_last_git_add_counts(self):
+        # Git compares such a file's content only while the index is no newer than the file, so the
+        # temporary index has to keep the real one's time.
+        base = self.run_slot()["code_start"]
+        app, second = self.repo / "App.swift", int(time.time()) - 100
+        os.utime(app, (second, second))
+        self.git("add", "-A")
+        os.utime(self.repo / ".git/index", (second, second))
+        app.write_text("two\n")
+        os.utime(app, (second, second))
+        self.assertNotEqual(self.run_slot()["code_start"], base)
+
+    def test_committing_the_same_content_keeps_the_fingerprint(self):
+        (self.repo / "App.swift").write_text("two\n")
+        before = self.run_slot()["code_start"]
+        self.git("commit", "-qam", "same content")
+        self.assertEqual(self.run_slot()["code_start"], before)
+
+    def test_a_change_while_waiting_and_one_while_running_are_told_apart(self):
+        gate = (f"test -f '{self.dir}/once' || {{ touch '{self.dir}/once'; "
+                f"echo edited > '{self.repo}/App.swift'; echo busy; exit 1; }}")
+        waited = self.run_slot("--label", "w", "--gate", gate)
+        self.assertNotEqual(waited["code_ask"], waited["code_start"])
+        self.assertEqual(waited["code_start"], waited["code_end"])
+        ran = self.run_slot("--label", "r", cmd=("sh", "-c", "echo again > App.swift"))
+        self.assertEqual(ran["code_ask"], ran["code_start"])
+        self.assertNotEqual(ran["code_start"], ran["code_end"])
+        out = subprocess.run([PY, "-I", str(SLOT), "waits", "--lock-dir", str(self.locks)],
+                             capture_output=True, text=True, timeout=30).stdout.splitlines()
+        (w,), (r,) = ([x for x in out if f"label={n}" in x] for n in "wr")
+        self.assertIn("changed-while-waiting", w)
+        self.assertNotIn("changed-while-running", w)
+        self.assertIn("changed-while-running", r)
+        self.assertNotIn("changed-while-waiting", r)
+
+    def test_the_checkout_comes_from_the_command_or_code_not_only_the_current_folder(self):
+        here = self.run_slot()["code_start"]
+        project = str(self.repo / "App.xcodeproj")
+        named = self.run_slot(cmd=("true", "-project", project), cwd=self.dir)
+        self.assertEqual((named["code_dir"], named["code_start"]), (str(self.repo), here))
+        given = self.run_slot("--code", str(self.repo), cwd=self.dir)
+        self.assertEqual(given["code_start"], here)
+
+    def test_outside_git_the_run_still_happens_and_the_record_says_why(self):
+        rec = self.run_slot(cwd=self.dir)
+        self.assertEqual((rec["outcome"], rec["exit"], rec["code_start"]), ("ran", 0, None))
+        self.assertIn("not a git repository", rec["code_unread"])
+
+    def test_a_stopped_run_is_recorded_without_an_end_fingerprint(self):
+        p = subprocess.Popen(self.argv(cmd=("sleep", "30")), env=FAST, cwd=self.repo, stderr=subprocess.PIPE)
+        try:
+            end = time.time() + 30
+            while time.time() < end and "pgid" not in (
+                    (self.locks / "slot-1.lock").read_text() if (self.locks / "slot-1.lock").exists() else ""):
+                time.sleep(0.05)
+            p.send_signal(signal.SIGTERM)
+            self.assertEqual(p.wait(timeout=20), 143)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            p.stderr.close()
+        rec = self.records()[-1]
+        self.assertEqual(rec["outcome"], "interrupted")
+        self.assertTrue(rec["code_start"])
+        self.assertNotIn("code_end", rec)
+
+
 class MeasureTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
