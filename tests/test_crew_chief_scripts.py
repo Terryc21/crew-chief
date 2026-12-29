@@ -340,6 +340,20 @@ class SlotTests(unittest.TestCase):
         self.assertTrue(marker.exists())
         self.assertFalse(path.exists(), "the exited waiter's ticket was not removed")
 
+    def test_a_waiter_names_the_run_it_waits_for_and_says_when_that_changes(self):
+        first = self.slot("--label", "first run", cmd=py_cmd("import time;time.sleep(3)"), popen=True)
+        self.wait_until_running()
+        second = self.slot("--label", "second run", cmd=py_cmd("import time;time.sleep(3)"), popen=True)
+        end = time.time() + 20
+        while time.time() < end and not list((self.locks / "queue").glob("*.json")):
+            time.sleep(0.05)
+        third = self.slot(cmd=py_cmd("pass"))
+        for p in (first, second):
+            self.assertEqual(p.wait(timeout=30), 0)
+        self.assertEqual(third.returncode, 0, third.stderr)
+        self.assertRegex(third.stderr, r"busy \(running: first run since \d\d:\d\d\); 1 waiter\(s\) ahead")
+        self.assertRegex(third.stderr, r"busy \(running: second run since \d\d:\d\d\); 0 waiter\(s\) ahead")
+
     def test_a_dead_waiters_ticket_does_not_block_the_line(self):
         path, fd = self.older_ticket(locked=False)
         os.close(fd)

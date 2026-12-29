@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **build_slot: a waiting run names the run it waits for** (12/28/2026). A waiter said "all 1 slot(s)
+  busy" and its place in the line, so its log did not show what held it up. The line now adds
+  `(running: <label> since HH:MM)` and is printed again when another run takes the slot. The names
+  are read without locking, so asking can never keep a slot from the next waiter.
+  User experience: before, a queued session looked stuck unless someone ran `build_slot.py status`;
+  after, its own log says what it waits for. Likelihood: Probable (every time) for a run that waits.
+  Token cost: about 15 tokens per line, one more line for each run that goes first. Tests: 1 added.
+
 - **build_slot: each record says which code the run was for** (12/28/2026). The waits record held
   times and outcomes but nothing about the code, so "was this run out of date when it started?" and
   "did we already test exactly this?" could only be estimated from transcripts. Each record now has

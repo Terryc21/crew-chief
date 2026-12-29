@@ -299,6 +299,24 @@ def ahead_of(lock_dir, ticket):
     return sum(1 for path, _ in live_tickets(lock_dir) if os.path.basename(path) < mine)
 
 
+def running_labels(lock_dir, slots):
+    """What the slots' records say is running. Reads without locking, so a waiter that asks can never
+    hold a slot another one is about to take."""
+    out = []
+    for i in range(1, slots + 1):
+        try:
+            fd = os.open(os.path.join(lock_dir, f"slot-{i}.lock"), os.O_RDONLY)
+        except OSError:
+            continue
+        try:
+            rec = read_record(fd)
+        finally:
+            os.close(fd)
+        if rec.get("label"):
+            out.append(f"{rec['label']} since {str(rec.get('started', '?'))[11:16]}")
+    return ", ".join(out)
+
+
 def acquire(lock_dir, slots, deadline, label, ticket=None, kind=None):
     os.makedirs(lock_dir, exist_ok=True)
     waited_since = time.time()
@@ -319,11 +337,12 @@ def acquire(lock_dir, slots, deadline, label, ticket=None, kind=None):
         if time.time() >= deadline:
             return None, None, time.time() - waited_since
         left = round(max(deadline - time.time(), 0) / 60, 1)
+        running = "" if blocked else running_labels(lock_dir, slots)
         line = (f"a slot is free, but {blocked}; waiting up to {left} min" if blocked else
-                f"all {slots} slot(s) busy; {ahead} waiter(s) ahead of this one; waiting up to {left} min")
-        if (ahead, blocked) != said:
+                f"all {slots} slot(s) busy{f' (running: {running})' if running else ''}; {ahead} waiter(s) ahead of this one; waiting up to {left} min")
+        if (ahead, blocked, running) != said:
             say(line)
-            said = (ahead, blocked)
+            said = (ahead, blocked, running)
         time.sleep(POLL_SECONDS)
 
 
