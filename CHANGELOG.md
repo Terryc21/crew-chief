@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Brief: an open question no longer stops the whole row in away mode** (12/30/2026). The brief told
+  a side session to record its question with a recommendation and stop. It now also records what would
+  make the recommendation wrong, and goes on with the parts that don't depend on the answer. Changed:
+  `skills/crew-chief/references/brief.md`.
+  User experience: before, one question could end a side session's night; after, it stops only when
+  nothing independent is left, and the question is quicker to answer in the morning. Likelihood:
+  uncertain (not measured). Token cost: about 20 tokens more in each away-mode brief. Tests: none
+  added; this is wording in a template.
+
 - **build_slot: a waiting run names the run it waits for** (12/28/2026). A waiter said "all 1 slot(s)
   busy" and its place in the line, so its log did not show what held it up. The line now adds
   `(running: <label> since HH:MM)` and is printed again when another run takes the slot. The names

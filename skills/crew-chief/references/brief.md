@@ -40,8 +40,8 @@ on, and a one-line scenario, one rating per route. Write "uncertain" with the re
 guessing a level.
 
 Mode: <present | away>. <away: "No one will answer questions. Do not ask; record each open
-decision in your READY note with your recommendation, and stop at a still point if you cannot go on
-without it." | present: "Do not ask the user anything in your own session. When you need a decision,
+decision in your READY note with your recommendation and what would make it wrong. Go on with any
+part of your work that doesn't depend on it, and stop at a still point when none is left." | present: "Do not ask the user anything in your own session. When you need a decision,
 send the coordinator the question with SendMessage, with its options and your recommendation, and wait:
 it asks the user and relays the answer word for word. If the coordinator tells you the user is coming
 to discuss a question with you, answer their questions here; if they decide an ordinary question here,
